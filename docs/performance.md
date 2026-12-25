@@ -42,3 +42,14 @@ apkanalyzer apk summary app/build/outputs/apk/release/app-release.apk
 | **Idle RAM (Debug, Emulator)** | — | `125.2 MB` total PSS (`14.5 MB` Java, `11.9 MB` Native, `42.3 MB` Code) | `50–80 MB` (release) | Debug dex/tooling inflates `Code` PSS; runtime heap is ~`31.5 MB` total |
 | **Room Instrumented Tests** | — | **4/4 PASS** | Pass | Verified CRUD, FK cascades, history pruning, and `MIGRATION_1_2` on Android 16 |
 | **Background Services** | 0 | **0** | 0 | Zero polling, zero wake locks, zero `INTERNET` permission |
+
+## Phase 3 Measured Snapshot (2026-12-26, Live Core UX)
+
+| Metric | Value | Notes |
+|---|---|---|
+| **Debug APK** | `39.19 MB` | Unminified debug build |
+| **Release APK (R8 full mode)** | **`3.68 MB`** | Includes 680 KB wallpaper + 6 TTF fonts + Home/Drawer/Search/Folder UI (`< 10 MB` target) |
+| **Idle RAM (Debug, Emulator Home)** | `174.0 MB` total PSS (`15.9 MB` Java, `21.4 MB` Native, `96.0 MB` Code) | Unminified debug dex/tooling inflates `Code` PSS; runtime heap is **`~37.3 MB`** |
+| **Cold Start (Debug, Emulator)** | `5,314 ms` | Unminified debug APK + cold JIT on SwiftShader; release + Baseline Profile benchmark runs in Phase 5 |
+| **Drawer Scroll `gfxinfo` (Debug)** | `21` frames, `90th = 121 ms` | Expected on software SwiftShader GPU + unminified debug Compose; hardware GPU + R8 + Baseline Profiles measured in Phase 5 |
+| **Crashes (`logcat`)** | **`0` (`NO_CRASHES`)** | Verified live across Home, Context Sheet, App Launch, Drawer, and Search |

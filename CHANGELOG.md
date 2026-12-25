@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added (Phase 3 — Core Launcher UX)
+- **Home Screen (`:feature:home`):** *Obsidian Ridge* wallpaper + readability scrim, live `ACTION_TIME_TICK` clock (`Red Hat Display` `44sp` tabular numerals), date, lifecycle-safe `ACTION_BATTERY_CHANGED` pill, Niagara-inspired lower thumb-zone favorites & folders, smart first-run favorites seeding, swipe-up (Drawer) / swipe-down (notification shade) / swipe-right (Search) gestures, and long-press app actions sheet.
+- **Persistent Favorites Reordering:** Long-press → *Reorder favorites* enables drag-and-drop with `graphicsLayer` offset, `animateItem()` spring motion, and transactional Room persistence (`reorderHomeFavorites`).
+- **Folder System (`:feature:home`):** Bottom-anchored `FolderBottomSheetOverlay` matching Stitch `folder_view` with 3-column squircle grid, swipe-down dismiss, create/rename/delete dialogs, and add/remove app picker.
+- **App Drawer (`:feature:drawer`):** Live filter pill, `RECENT` row (top 4 launched apps), `PINNED` cards, alphabetical list with `#5B8FB9` section letters, touch-and-drag **A–Z navigation rail** with haptic ticks & floating letter bubble, Hidden Apps Vault, and long-press app context sheet.
+- **Offline Search (`:feature:search`):** Bottom-anchored auto-focused search pill connected to `FuzzySearchEngine` + `QuickCalcEvaluator` (`250*4` → `1000`, tap to copy), `Launch` hint on top match with IME `Go` launch (`chr` → `Chrome`), and Settings deep links.
+- **Polish & System Bars (`:app`):** Explicit `SystemBarStyle.dark` / `.light` edge-to-edge sync, `LocalAetherIconLoader` lazy icon decoding, smooth `AetherMotion` navigation transitions, and replaced deprecated `TRIM_MEMORY_COMPLETE` check.
+- **APK Size:** R8 release APK is **`3.68 MB`** (`< 10 MB` budget). Live emulator captures saved in `screenshots/live/` with zero crashes on Android 16 (`Pixel_8_API_36`).
+
 ### Added (Phase 2 — Stitch Design System)
 - **Bundled Typography (`:core:designsystem`):** Local static TTFs for **Red Hat Display** (`500`, `600`), **Commissioner** (`400`, `500`, `600`), and **Red Hat Mono** (`500`) — ~602 KB total, zero Play Services font latency.
 - **Themes & Tokens (`:core:designsystem`):** Exact *Obsidian Ridge* (dark) and *Swiss Paper* (light) color schemes, `AetherExtendedColors` (`accent`, `success`, `warning`, `divider`, disabled states, `scrimOverlay`, `notificationDot`), spacing/size/shape/motion tokens.

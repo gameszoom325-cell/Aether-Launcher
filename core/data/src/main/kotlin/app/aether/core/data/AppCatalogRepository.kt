@@ -1,7 +1,9 @@
 package app.aether.core.data
 
 import android.graphics.Rect
+import androidx.room.withTransaction
 import app.aether.core.data.di.ApplicationScope
+import app.aether.core.database.AetherDatabase
 import app.aether.core.database.AppEntryDao
 import app.aether.core.database.LaunchHistoryDao
 import app.aether.core.database.LaunchHistoryEntity
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +37,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class AppCatalogRepository @Inject constructor(
+    private val database: AetherDatabase,
     private val appEntryDao: AppEntryDao,
     private val launchHistoryDao: LaunchHistoryDao,
     private val discoverySource: AppDiscoverySource,
@@ -67,6 +71,57 @@ class AppCatalogRepository @Inject constructor(
         rows.map { it.toModel() }
     }
 
+    val recentApps: Flow<List<AppEntry>> = combine(
+        launchHistoryDao.observeRecentAppKeys(limit = 8),
+        allApps,
+    ) { recentRows, apps ->
+        val byKey = apps.associateBy { it.key }
+        recentRows.mapNotNull { row ->
+            byKey[row.appKey]?.takeIf { !it.isHidden }
+        }.take(4)
+    }
+
+    suspend fun reorderHomeFavorites(orderedKeys: List<String>) {
+        withContext(Dispatchers.IO) {
+            database.withTransaction {
+                orderedKeys.forEachIndexed { index, key ->
+                    appEntryDao.updateHomePin(key, pinned = true, rank = index)
+                }
+            }
+        }
+    }
+
+    suspend fun seedInitialFavoritesIfNeeded() {
+        withContext(Dispatchers.IO) {
+            val existing = appEntryDao.getAllSnapshot()
+            if (existing.isEmpty() || existing.any { it.isPinnedHome }) return@withContext
+            val preferredKeywords = listOf(
+                "messages", "messaging", "phone", "dialer", "chrome", "browser",
+                "camera", "gmail", "mail", "photos", "files", "settings", "clock",
+            )
+            val chosen = mutableListOf<String>()
+            val nonHidden = existing.filter { !it.isHidden && it.packageName != "app.aether.launcher" && !it.packageName.startsWith("app.aether.launcher.") }
+            for (kw in preferredKeywords) {
+                if (chosen.size >= 7) break
+                val match = nonHidden.firstOrNull { app ->
+                    app.key !in chosen && (app.normalizedLabel.contains(kw) || app.packageName.contains(kw))
+                }
+                if (match != null) chosen.add(match.key)
+            }
+            if (chosen.size < 6) {
+                for (app in nonHidden.sortedBy { it.normalizedLabel }) {
+                    if (chosen.size >= 6) break
+                    if (app.key !in chosen) chosen.add(app.key)
+                }
+            }
+            database.withTransaction {
+                chosen.forEachIndexed { idx, key ->
+                    appEntryDao.updateHomePin(key, pinned = true, rank = idx)
+                }
+            }
+        }
+    }
+
     /**
      * Starts observing Room cache, performs one initial delta reconciliation against
      * [LauncherApps], and listens solely for incremental package events thereafter.
@@ -88,6 +143,7 @@ class AppCatalogRepository @Inject constructor(
         appScope.launch(Dispatchers.IO) {
             refreshUsageStats()
             initialReconcile()
+            seedInitialFavoritesIfNeeded()
         }
 
         // Handle incremental package add/remove/update callbacks (zero full rescans!).

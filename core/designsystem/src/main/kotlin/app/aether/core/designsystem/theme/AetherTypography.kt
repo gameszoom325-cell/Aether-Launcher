@@ -36,9 +36,9 @@ data class AetherExtraTypography(
     val displayLargeTall: TextStyle = TextStyle(
         fontFamily = RedHatDisplayFamily,
         fontWeight = FontWeight.Medium,
-        fontSize = 40.sp,
-        lineHeight = 44.sp,
-        letterSpacing = (-0.75).sp,
+        fontSize = 44.sp,
+        lineHeight = 48.sp,
+        letterSpacing = (-1.0).sp,
         fontFeatureSettings = "tnum",
     ),
     val monoSmall: TextStyle = TextStyle(

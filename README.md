@@ -3,14 +3,14 @@
 Calm, one-handed, open-source Android launcher engineered for **fast startup**, **low RAM usage (50–80 MB idle PSS target)**, **120Hz smooth scrolling**, and **zero tracking**.
 
 > [!NOTE]
-> **Status:** **Phase 2 Complete** — Multi-module scaffold, Core Data & System Engine, and Stitch Design System (`:core:designsystem`) built and verified (`2.05 MB` R8 release APK, `lintDebug` passing). Preview images below are **Stitch UI design references** until replaced with live device captures at `v1.0.0`.
+> **Status:** **Phase 3 Complete** — Interactive **Home Screen**, **Drag-to-Reorder Favorites**, **Folder Sheet**, **App Drawer + A–Z Rail**, and **Offline Search + Quick Calc** are live and verified on Android 16 (`Pixel_8_API_36`) with zero crashes (`3.68 MB` R8 release APK). Live emulator captures are under [`screenshots/live/`](screenshots/live).
 
 ## Build Progress
 
 - [x] **Phase 0:** Multi-module scaffold, AGP `9.5.3` / Gradle `9.9.4`, Stitch tokens, R8 full mode, GitHub CI & Release workflows
 - [x] **Phase 1:** Core Data & System Engine (`LauncherApps` multi-profile incremental sync, two-layer Icon Engine, offline fuzzy search + Quick Calc, Room v2 + `MIGRATION_1_2`, DataStore, versioned JSON backup)
 - [x] **Phase 2:** Stitch Design System (bundled Red Hat Display / Commissioner / Red Hat Mono fonts, Obsidian Ridge & Swiss Paper palettes, 13 minimal icons, extracted wallpaper, reusable Compose components & previews)
-- [ ] **Phase 3:** Home Screen, App Drawer + A–Z rail, Bottom Search, Folders
+- [x] **Phase 3:** Home Screen, Drag-to-Reorder Favorites, App Drawer + A–Z Rail, Bottom Search + Quick Calc, Folder Sheet (`screenshots/live/`)
 - [ ] **Phase 4:** Onboarding, Notification Dots, Settings Hub, Theme/Wallpaper/Gestures/Backup UI
 - [ ] **Phase 5:** Baseline Profiles, Macrobenchmark, Release PSS & 120Hz tuning (`v1.0.0`)
 

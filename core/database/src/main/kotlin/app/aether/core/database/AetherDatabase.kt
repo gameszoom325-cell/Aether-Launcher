@@ -188,6 +188,9 @@ interface LaunchHistoryDao {
     )
     suspend fun getAggregatedStats(): List<AggregatedLaunchStatRow>
 
+    @Query("SELECT * FROM launch_history GROUP BY appKey ORDER BY MAX(launchedAtMs) DESC LIMIT :limit")
+    fun observeRecentAppKeys(limit: Int): Flow<List<LaunchHistoryEntity>>
+
     @Query("DELETE FROM launch_history WHERE launchedAtMs < :cutoffMs")
     suspend fun pruneOlderThan(cutoffMs: Long): Int
 

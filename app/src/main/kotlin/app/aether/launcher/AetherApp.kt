@@ -32,7 +32,9 @@ class AetherApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
-            iconEngine.onTrimMemory(aggressive = level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE)
+            iconEngine.onTrimMemory(aggressive = true)
+        } else if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            iconEngine.onTrimMemory(aggressive = false)
         }
     }
 }

@@ -1,14 +1,36 @@
 package app.aether.launcher
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.aether.core.data.PreferencesRepository
+import app.aether.core.designsystem.component.AetherIconLoader
+import app.aether.core.designsystem.component.LocalAetherIconLoader
+import app.aether.core.designsystem.theme.AetherMotion
 import app.aether.core.designsystem.theme.AetherTheme
+import app.aether.core.model.IconCacheKey
+import app.aether.core.model.LauncherPreferences
+import app.aether.core.model.ThemePolarity
+import app.aether.core.system.icons.AetherIconEngine
 import app.aether.feature.drawer.AppDrawerScreen
 import app.aether.feature.home.HomeScreen
 import app.aether.feature.onboarding.OnboardingScreen
@@ -17,6 +39,7 @@ import app.aether.feature.settings.SettingsScreen
 import app.aether.feature.widgets.WidgetsScreen
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.serialization.Serializable
+import javax.inject.Inject
 
 @Serializable
 data object HomeRoute
@@ -43,24 +66,108 @@ data object SettingsRoute
 @AndroidEntryPoint
 class HomeActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var iconEngine: AetherIconEngine
+
+    @Inject
+    lateinit var preferencesRepository: PreferencesRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+        )
 
         setContent {
-            AetherTheme(darkTheme = true) {
-                val navController = rememberNavController()
-                NavHost(
-                    navController = navController,
-                    startDestination = HomeRoute,
-                ) {
-                    composable<HomeRoute> { HomeScreen() }
-                    composable<OnboardingRoute> { OnboardingScreen() }
-                    composable<DrawerRoute> { AppDrawerScreen() }
-                    composable<SearchRoute> { SearchScreen() }
-                    composable<WidgetsRoute> { WidgetsScreen() }
-                    composable<SettingsRoute> { SettingsScreen() }
+            val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(
+                initialValue = LauncherPreferences(),
+            )
+            val darkTheme = when (prefs.themePolarity) {
+                ThemePolarity.DARK -> true
+                ThemePolarity.LIGHT -> false
+                ThemePolarity.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            LaunchedEffect(darkTheme) {
+                val style = if (darkTheme) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            val iconLoader = remember(prefs.iconPackMode, prefs.iconMaskShape) {
+                AetherIconLoader { appKey, pkg, activity, userSerial, versionCode, sizePx ->
+                    iconEngine.loadIcon(
+                        key = IconCacheKey(
+                            appKey = appKey,
+                            packMode = prefs.iconPackMode,
+                            maskShape = prefs.iconMaskShape,
+                            sizePx = sizePx,
+                            versionCode = versionCode,
+                        ),
+                        packageName = pkg,
+                        activityName = activity,
+                        userSerial = userSerial,
+                    )?.asImageBitmap()
+                }
+            }
+
+            CompositionLocalProvider(LocalAetherIconLoader provides iconLoader) {
+                AetherTheme(darkTheme = darkTheme) {
+                    val navController = rememberNavController()
+                    NavHost(
+                        navController = navController,
+                        startDestination = HomeRoute,
+                        enterTransition = {
+                            fadeIn(tween(AetherMotion.SURFACE_ENTER_MS)) +
+                                slideInVertically(
+                                    tween(AetherMotion.SURFACE_ENTER_MS, easing = AetherMotion.SurfaceEnterEasing),
+                                ) { it / 10 }
+                        },
+                        exitTransition = {
+                            fadeOut(tween(AetherMotion.SURFACE_EXIT_MS))
+                        },
+                        popEnterTransition = {
+                            fadeIn(tween(AetherMotion.STATE_CHANGE_MS))
+                        },
+                        popExitTransition = {
+                            fadeOut(tween(AetherMotion.SURFACE_EXIT_MS)) +
+                                slideOutVertically(
+                                    tween(AetherMotion.SURFACE_EXIT_MS, easing = AetherMotion.SurfaceExitEasing),
+                                ) { it / 10 }
+                        },
+                    ) {
+                        composable<HomeRoute> {
+                            HomeScreen(
+                                onOpenDrawer = {
+                                    navController.navigate(DrawerRoute) { launchSingleTop = true }
+                                },
+                                onOpenSearch = {
+                                    navController.navigate(SearchRoute) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                        composable<OnboardingRoute> { OnboardingScreen() }
+                        composable<DrawerRoute> {
+                            AppDrawerScreen(
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable<SearchRoute> {
+                            SearchScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenSettings = {
+                                    navController.navigate(SettingsRoute) { launchSingleTop = true }
+                                },
+                            )
+                        }
+                        composable<WidgetsRoute> { WidgetsScreen() }
+                        composable<SettingsRoute> { SettingsScreen() }
+                    }
                 }
             }
         }
