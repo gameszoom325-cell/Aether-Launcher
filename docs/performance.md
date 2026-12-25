@@ -30,3 +30,15 @@ adb shell dumpsys meminfo app.aether.launcher
 # APK size breakdown
 apkanalyzer apk summary app/build/outputs/apk/release/app-release.apk
 ```
+
+## Phase 1 Measured Snapshot (2026-12-26)
+
+| Metric | Phase 0 | Phase 1 | Target | Notes |
+|---|---|---|---|---|
+| **Debug APK** | `36.97 MB` | `37.36 MB` (`+0.39 MB`) | — | Unminified debug build |
+| **Release APK (R8 full mode)** | `1.66 MB` | `1.77 MB` (`+0.11 MB`) | `< 10 MB` | Unsigned, `shrinkResources = true` |
+| **Fuzzy Search Latency** | — | **`0.883 ms` avg** | `< 50 ms` | 251 apps, typo query `"camra"`, 20 runs on JVM |
+| **Cold Start (Debug, Emulator)** | — | `3,664 ms` | `< 250 ms` (release) | Unminified debug APK, cold JIT, `Pixel_8_API_36` SwiftShader — release + Baseline Profile benchmark scheduled for Phase 5 |
+| **Idle RAM (Debug, Emulator)** | — | `125.2 MB` total PSS (`14.5 MB` Java, `11.9 MB` Native, `42.3 MB` Code) | `50–80 MB` (release) | Debug dex/tooling inflates `Code` PSS; runtime heap is ~`31.5 MB` total |
+| **Room Instrumented Tests** | — | **4/4 PASS** | Pass | Verified CRUD, FK cascades, history pruning, and `MIGRATION_1_2` on Android 16 |
+| **Background Services** | 0 | **0** | 0 | Zero polling, zero wake locks, zero `INTERNET` permission |

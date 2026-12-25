@@ -1,0 +1,251 @@
+package app.aether.core.data
+
+import android.graphics.Rect
+import app.aether.core.data.di.ApplicationScope
+import app.aether.core.database.AppEntryDao
+import app.aether.core.database.LaunchHistoryDao
+import app.aether.core.database.LaunchHistoryEntity
+import app.aether.core.domain.apps.AppIndexDiff
+import app.aether.core.domain.search.FuzzySearchEngine
+import app.aether.core.model.AppEntry
+import app.aether.core.model.AppUsageStat
+import app.aether.core.model.SearchResult
+import app.aether.core.system.apps.AppDiscoverySource
+import app.aether.core.system.apps.PackageChangeEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.random.Random
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Single source of truth for installed apps, incremental OS delta syncing,
+ * launch history ranking stats, and in-memory KISS-inspired fuzzy search.
+ */
+@Singleton
+class AppCatalogRepository @Inject constructor(
+    private val appEntryDao: AppEntryDao,
+    private val launchHistoryDao: LaunchHistoryDao,
+    private val discoverySource: AppDiscoverySource,
+    @ApplicationScope private val appScope: CoroutineScope,
+) {
+    private val searchEngine = FuzzySearchEngine()
+    private val syncMutex = Mutex()
+    private val initialized = AtomicBoolean(false)
+
+    private val _searchIndex = MutableStateFlow<List<FuzzySearchEngine.IndexedApp>>(emptyList())
+    val indexedCount: StateFlow<Int> = MutableStateFlow(0).also { counter ->
+        appScope.launch { _searchIndex.collect { counter.value = it.size } }
+    }.asStateFlow()
+
+    @Volatile
+    private var usageStatsCache: Map<String, AppUsageStat> = emptyMap()
+
+    val allApps: Flow<List<AppEntry>> = appEntryDao.observeAll().map { rows ->
+        rows.map { it.toModel() }
+    }
+
+    val homeFavorites: Flow<List<AppEntry>> = appEntryDao.observeHomeFavorites().map { rows ->
+        rows.map { it.toModel() }
+    }
+
+    val drawerPinned: Flow<List<AppEntry>> = appEntryDao.observeDrawerPinned().map { rows ->
+        rows.map { it.toModel() }
+    }
+
+    val hiddenApps: Flow<List<AppEntry>> = appEntryDao.observeHidden().map { rows ->
+        rows.map { it.toModel() }
+    }
+
+    /**
+     * Starts observing Room cache, performs one initial delta reconciliation against
+     * [LauncherApps], and listens solely for incremental package events thereafter.
+     */
+    fun ensureInitialized() {
+        if (!initialized.compareAndSet(false, true)) return
+
+        discoverySource.startListening()
+
+        // Keep pre-tokenized in-memory search index aligned with Room updates.
+        appScope.launch(Dispatchers.Default) {
+            appEntryDao.observeAll().collect { rows ->
+                val models = rows.map { it.toModel() }
+                _searchIndex.value = searchEngine.buildIndex(models)
+            }
+        }
+
+        // Hydrate launch history stats once off the main thread.
+        appScope.launch(Dispatchers.IO) {
+            refreshUsageStats()
+            initialReconcile()
+        }
+
+        // Handle incremental package add/remove/update callbacks (zero full rescans!).
+        appScope.launch(Dispatchers.IO) {
+            discoverySource.packageChanges.collect { event ->
+                handlePackageEvent(event)
+            }
+        }
+    }
+
+    /**
+     * Runs instant offline fuzzy search strictly over the in-memory normalized index.
+     */
+    fun search(
+        query: String,
+        includeHidden: Boolean = false,
+        maxResults: Int = 24,
+    ): List<SearchResult> = searchEngine.search(
+        query = query,
+        index = _searchIndex.value,
+        usageStats = usageStatsCache,
+        includeHidden = includeHidden,
+        maxResults = maxResults,
+    )
+
+    suspend fun launchApp(app: AppEntry, queryText: String = "", sourceBounds: Rect? = null): Boolean {
+        val launched = discoverySource.launchApp(
+            packageName = app.packageName,
+            activityName = app.activityName,
+            userSerial = app.userSerial,
+            sourceBounds = sourceBounds,
+        )
+        if (launched) {
+            appScope.launch(Dispatchers.IO) {
+                recordLaunch(app.key, queryText)
+            }
+        }
+        return launched
+    }
+
+    suspend fun setHomePin(appKey: String, pinned: Boolean, rank: Int) {
+        withContext(Dispatchers.IO) {
+            appEntryDao.updateHomePin(appKey, pinned, if (pinned) rank else -1)
+        }
+    }
+
+    suspend fun setDrawerPin(appKey: String, pinned: Boolean, rank: Int) {
+        withContext(Dispatchers.IO) {
+            appEntryDao.updateDrawerPin(appKey, pinned, if (pinned) rank else -1)
+        }
+    }
+
+    suspend fun setHidden(appKey: String, hidden: Boolean) {
+        withContext(Dispatchers.IO) {
+            appEntryDao.updateHidden(appKey, hidden)
+        }
+    }
+
+    suspend fun setCustomLabel(appKey: String, customLabel: String?) {
+        withContext(Dispatchers.IO) {
+            appEntryDao.updateCustomLabel(appKey, customLabel?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    fun openAppInfo(app: AppEntry) = discoverySource.openAppInfo(app.packageName, app.userSerial)
+
+    fun requestUninstall(app: AppEntry) = discoverySource.requestUninstall(app.packageName, app.userSerial)
+
+    private suspend fun initialReconcile() = syncMutex.withLock {
+        val existing = appEntryDao.getAllSnapshot().associate { it.key to it.toModel() }
+        val discovered = discoverySource.loadAllLaunchableApps()
+        val diff = AppIndexDiff.reconcile(existing, discovered)
+        if (diff.toUpsert.isNotEmpty()) {
+            appEntryDao.upsertAll(diff.toUpsert.map { it.toEntity() })
+        }
+        if (diff.toDeleteKeys.isNotEmpty()) {
+            appEntryDao.deleteByKeys(diff.toDeleteKeys)
+        }
+    }
+
+    private suspend fun handlePackageEvent(event: PackageChangeEvent) = syncMutex.withLock {
+        val existing = appEntryDao.getAllSnapshot().associate { it.key to it.toModel() }
+        when (event) {
+            is PackageChangeEvent.Added -> applyPackageDelta(existing, event.packageName, event.userSerial)
+            is PackageChangeEvent.Changed -> applyPackageDelta(existing, event.packageName, event.userSerial)
+            is PackageChangeEvent.Available -> {
+                for (pkg in event.packageNames) {
+                    applyPackageDelta(existing, pkg, event.userSerial)
+                }
+            }
+            is PackageChangeEvent.Removed -> {
+                val keys = existing.values
+                    .filter { it.packageName == event.packageName && it.userSerial == event.userSerial }
+                    .map { it.key }
+                if (keys.isNotEmpty()) appEntryDao.deleteByKeys(keys)
+            }
+            is PackageChangeEvent.Unavailable -> {
+                val pkgSet = event.packageNames.toSet()
+                val keys = existing.values
+                    .filter { it.packageName in pkgSet && it.userSerial == event.userSerial }
+                    .map { it.key }
+                if (keys.isNotEmpty()) appEntryDao.deleteByKeys(keys)
+            }
+        }
+    }
+
+    private suspend fun applyPackageDelta(
+        existing: Map<String, AppEntry>,
+        packageName: String,
+        userSerial: Long,
+    ) {
+        val discovered = discoverySource.loadAppsForPackage(packageName, userSerial)
+        val diff = AppIndexDiff.mergePackageUpdate(existing, packageName, userSerial, discovered)
+        if (diff.toUpsert.isNotEmpty()) {
+            appEntryDao.upsertAll(diff.toUpsert.map { it.toEntity() })
+        }
+        if (diff.toDeleteKeys.isNotEmpty()) {
+            appEntryDao.deleteByKeys(diff.toDeleteKeys)
+        }
+    }
+
+    private suspend fun recordLaunch(appKey: String, queryText: String) {
+        val now = System.currentTimeMillis()
+        launchHistoryDao.insert(
+            LaunchHistoryEntity(
+                appKey = appKey,
+                queryText = queryText.take(64),
+                launchedAtMs = now,
+            ),
+        )
+        // Update in-memory stat immediately for snappy next-search ranking.
+        val prev = usageStatsCache[appKey]
+        val updated = AppUsageStat(
+            appKey = appKey,
+            launchCount = (prev?.launchCount ?: 0) + 1,
+            lastLaunchedMs = now,
+        )
+        usageStatsCache = usageStatsCache + (appKey to updated)
+
+        // KISS-inspired probabilistic pruning (~1% of launches purge history > 90 days).
+        if (Random.nextInt(100) == 0) {
+            val cutoff = now - NINETY_DAYS_MS
+            launchHistoryDao.pruneOlderThan(cutoff)
+        }
+    }
+
+    private suspend fun refreshUsageStats() {
+        val rows = launchHistoryDao.getAggregatedStats()
+        usageStatsCache = rows.associate { row ->
+            row.appKey to AppUsageStat(
+                appKey = row.appKey,
+                launchCount = row.launchCount,
+                lastLaunchedMs = row.lastLaunchedMs,
+            )
+        }
+    }
+
+    companion object {
+        private const val NINETY_DAYS_MS = 90L * 24L * 60L * 60L * 1000L
+    }
+}

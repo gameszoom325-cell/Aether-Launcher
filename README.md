@@ -3,7 +3,16 @@
 Calm, one-handed, open-source Android launcher engineered for **fast startup**, **low RAM usage (50–80 MB idle PSS target)**, **120Hz smooth scrolling**, and **zero tracking**.
 
 > [!NOTE]
-> **Status:** `v0.1.0` — Initial multi-module architecture & scaffold. Launcher features are implemented phase by phase per [docs/roadmap.md](docs/roadmap.md). Preview images below are **Stitch UI design references** until replaced with live device captures at `v1.0.0`.
+> **Status:** **Phase 1 Complete** — Multi-module scaffold + Core Data & System Engine (`LauncherApps`, Icon Engine, Fuzzy Search, Room v2, DataStore, JSON Backup) implemented and verified (`16/16` unit tests + `4/4` Android 16 Room tests passing). Preview images below are **Stitch UI design references** until replaced with live device captures at `v1.0.0`.
+
+## Build Progress
+
+- [x] **Phase 0:** Multi-module scaffold, AGP `9.5.3` / Gradle `9.9.4`, Stitch tokens, R8 full mode, GitHub CI & Release workflows
+- [x] **Phase 1:** Core Data & System Engine (`LauncherApps` multi-profile incremental sync, two-layer Icon Engine, offline fuzzy search + Quick Calc, Room v2 + `MIGRATION_1_2`, DataStore, versioned JSON backup)
+- [ ] **Phase 2:** Stitch Design System (bundled fonts, reusable rows/cards/pills/headers)
+- [ ] **Phase 3:** Home Screen, App Drawer + A–Z rail, Bottom Search, Folders
+- [ ] **Phase 4:** Onboarding, Notification Dots, Settings Hub, Theme/Wallpaper/Gestures/Backup UI
+- [ ] **Phase 5:** Baseline Profiles, Macrobenchmark, Release PSS & 120Hz tuning (`v1.0.0`)
 
 ---
 

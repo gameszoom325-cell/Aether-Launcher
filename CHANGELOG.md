@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added (Phase 1 — Core Data & System Engine)
+- **App Discovery Engine (`:core:system`):** `LauncherAppsDiscoverySource` using `LauncherApps` + `UserManager` with multi-profile/Work Profile support and incremental `LauncherApps.Callback` deltas (no full rescans after startup).
+- **Aether Icon Engine (`:core:system`):** Two-layer cache (`6 MB` byte-bounded in-memory LRU + `24 MB` disk PNG cache), lazy decoding, `System Adaptive` & `Aether Monochrome` masking, pluggable `IconPackSource` interface for v1.1 external packs, and `onTrimMemory()` shedding.
+- **Offline Search Engine (`:core:domain`):** KISS-inspired pre-normalized `FuzzySearchEngine` (prefix, token, substring, acronym, subsequence, bounded Damerau-Levenshtein typo tolerance, history ranking boost), `QuickCalcEvaluator`, and camelCase/diacritic `TextNormalizer`.
+- **Room Database v2 (`:core:database`):** Full DAOs (`AppEntryDao`, `FolderDao`, `LaunchHistoryDao`, `GestureBindingDao`, `MaintenanceDao` WAL checkpoint), `MIGRATION_1_2` + exported schema `2.json`, and zero bitmap/icon storage.
+- **DataStore & Backup (`:core:datastore`, `:core:domain`, `:core:data`):** Complete typed DataStore setters, `AppCatalogRepository` (with ~1% probabilistic >90-day history pruning), `FolderRepository`, `GestureRepository`, and versioned JSON `BackupCodec`/`BackupRepository` (2 MB import cap, atomic Room transaction restore, zero binaries/icons).
+- **Tests:** 16 pure-JVM unit tests (including 251-app search benchmark at `0.883 ms` avg) and 4 instrumented Room tests on Android 16 (`Pixel_8_API_36`), including `MIGRATION_1_2` validation.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

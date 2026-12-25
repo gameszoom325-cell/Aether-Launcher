@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import app.aether.core.database.AetherDatabase
 import app.aether.core.database.AppEntryDao
+import app.aether.core.database.FolderDao
+import app.aether.core.database.GestureBindingDao
+import app.aether.core.database.LaunchHistoryDao
+import app.aether.core.database.MaintenanceDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,8 +26,25 @@ object DatabaseModule {
             context,
             AetherDatabase::class.java,
             "aether.db",
-        ).build()
+        )
+            .addMigrations(AetherDatabase.MIGRATION_1_2)
+            .build()
 
     @Provides
     fun provideAppEntryDao(database: AetherDatabase): AppEntryDao = database.appEntryDao()
+
+    @Provides
+    fun provideFolderDao(database: AetherDatabase): FolderDao = database.folderDao()
+
+    @Provides
+    fun provideLaunchHistoryDao(database: AetherDatabase): LaunchHistoryDao =
+        database.launchHistoryDao()
+
+    @Provides
+    fun provideGestureBindingDao(database: AetherDatabase): GestureBindingDao =
+        database.gestureBindingDao()
+
+    @Provides
+    fun provideMaintenanceDao(database: AetherDatabase): MaintenanceDao =
+        database.maintenanceDao()
 }

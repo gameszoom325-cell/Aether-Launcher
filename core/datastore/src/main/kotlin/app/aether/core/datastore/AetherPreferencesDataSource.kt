@@ -15,6 +15,7 @@ import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,7 +50,7 @@ class AetherPreferencesDataSource @Inject constructor(
             iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.AETHER_MONOCHROME),
             iconMaskShape = prefs[Keys.ICON_MASK_SHAPE].toEnumOrDefault(IconMaskShape.SQUIRCLE),
             wallpaperId = prefs[Keys.WALLPAPER_ID] ?: "obsidian_ridge",
-            scrimAlpha = prefs[Keys.SCRIM_ALPHA] ?: 0.75f,
+            scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.75f).coerceIn(0f, 1f),
             oneHandedMode = prefs[Keys.ONE_HANDED_MODE] ?: true,
             notificationDotsEnabled = prefs[Keys.NOTIFICATION_DOTS] ?: true,
             inlinePreviewsEnabled = prefs[Keys.INLINE_PREVIEWS] ?: true,
@@ -58,12 +59,66 @@ class AetherPreferencesDataSource @Inject constructor(
         )
     }
 
+    suspend fun getSnapshot(): LauncherPreferences = preferences.first()
+
     suspend fun setThemePolarity(polarity: ThemePolarity) {
         context.aetherDataStore.edit { it[Keys.THEME_POLARITY] = polarity.name }
     }
 
+    suspend fun setSurfaceTheme(theme: SurfaceTheme) {
+        context.aetherDataStore.edit { it[Keys.SURFACE_THEME] = theme.name }
+    }
+
+    suspend fun setIconPackMode(mode: IconPackMode) {
+        context.aetherDataStore.edit { it[Keys.ICON_PACK_MODE] = mode.name }
+    }
+
+    suspend fun setIconMaskShape(shape: IconMaskShape) {
+        context.aetherDataStore.edit { it[Keys.ICON_MASK_SHAPE] = shape.name }
+    }
+
+    suspend fun setWallpaper(wallpaperId: String) {
+        context.aetherDataStore.edit { it[Keys.WALLPAPER_ID] = wallpaperId }
+    }
+
+    suspend fun setScrimAlpha(alpha: Float) {
+        context.aetherDataStore.edit { it[Keys.SCRIM_ALPHA] = alpha.coerceIn(0f, 1f) }
+    }
+
+    suspend fun setOneHandedMode(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.ONE_HANDED_MODE] = enabled }
+    }
+
+    suspend fun setNotificationDotsEnabled(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.NOTIFICATION_DOTS] = enabled }
+    }
+
+    suspend fun setInlinePreviewsEnabled(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.INLINE_PREVIEWS] = enabled }
+    }
+
+    suspend fun setHapticGesturesEnabled(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.HAPTIC_GESTURES] = enabled }
+    }
+
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.aetherDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+    }
+
+    suspend fun replaceAll(prefs: LauncherPreferences) {
+        context.aetherDataStore.edit { dst ->
+            dst[Keys.THEME_POLARITY] = prefs.themePolarity.name
+            dst[Keys.SURFACE_THEME] = prefs.surfaceTheme.name
+            dst[Keys.ICON_PACK_MODE] = prefs.iconPackMode.name
+            dst[Keys.ICON_MASK_SHAPE] = prefs.iconMaskShape.name
+            dst[Keys.WALLPAPER_ID] = prefs.wallpaperId
+            dst[Keys.SCRIM_ALPHA] = prefs.scrimAlpha.coerceIn(0f, 1f)
+            dst[Keys.ONE_HANDED_MODE] = prefs.oneHandedMode
+            dst[Keys.NOTIFICATION_DOTS] = prefs.notificationDotsEnabled
+            dst[Keys.INLINE_PREVIEWS] = prefs.inlinePreviewsEnabled
+            dst[Keys.HAPTIC_GESTURES] = prefs.hapticGesturesEnabled
+            dst[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
+        }
     }
 
     private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(default: T): T =
