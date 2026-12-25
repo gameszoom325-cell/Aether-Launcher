@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+### Added (Phase 2 — Stitch Design System)
+- **Bundled Typography (`:core:designsystem`):** Local static TTFs for **Red Hat Display** (`500`, `600`), **Commissioner** (`400`, `500`, `600`), and **Red Hat Mono** (`500`) — ~602 KB total, zero Play Services font latency.
+- **Themes & Tokens (`:core:designsystem`):** Exact *Obsidian Ridge* (dark) and *Swiss Paper* (light) color schemes, `AetherExtendedColors` (`accent`, `success`, `warning`, `divider`, disabled states, `scrimOverlay`, `notificationDot`), spacing/size/shape/motion tokens.
+- **Stitch Assets:** Extracted `wallpaper_obsidian_ridge.jpg` and created 13 minimal stroke vector icons (zero `material-icons-extended` dependency).
+- **Reusable Compose Components:** `AetherIconTile`, `AetherFavoriteAppRow`, `AetherAppTile`, `AetherNotificationDot`, `AetherSearchPill`, `AetherSwitch`, `AetherSegmentedControl`, `AetherChip`, primary/secondary/destructive buttons, `AetherCard`, `AetherSectionHeader`, `AetherSettingsRow`, `AetherTopBar`, `AetherHairlineDivider`, `AetherBottomSheetCard`, `AetherDialog`, and `AetherEmptyState`.
+- **Previews:** Multi-state Compose `@Preview` catalog covering Dark/Light polarity, normal state, empty state, long app names, `fontScale = 1.6f`, and folder bottom sheet.
+- **APK Size:** R8 release APK is **`2.05 MB`** (`+0.28 MB` over Phase 1 including fonts, icons, wallpaper, and components).
+
 ### Added (Phase 1 — Core Data & System Engine)
 - **App Discovery Engine (`:core:system`):** `LauncherAppsDiscoverySource` using `LauncherApps` + `UserManager` with multi-profile/Work Profile support and incremental `LauncherApps.Callback` deltas (no full rescans after startup).
 - **Aether Icon Engine (`:core:system`):** Two-layer cache (`6 MB` byte-bounded in-memory LRU + `24 MB` disk PNG cache), lazy decoding, `System Adaptive` & `Aether Monochrome` masking, pluggable `IconPackSource` interface for v1.1 external packs, and `onTrimMemory()` shedding.
