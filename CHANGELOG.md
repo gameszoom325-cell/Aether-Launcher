@@ -5,6 +5,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.1.0-alpha] - 2026-12-26 (Pre-release)
+
+### Added (Phase 4 — System UX & Settings)
+- **Onboarding (`:feature:onboarding`):** Stitch-accurate welcome screen (`01 / 03`), `ROLE_HOME` default launcher prompt, optional notification access explanation, `Skip setup`, and SAF backup import.
+- **Optional Notifications (`:core:system`):** Zero-polling, in-memory `AetherNotificationListenerService` + `NotificationBadgeStore` wired to Home screen unread dots (completely optional, never persists notification text).
+- **Settings Hub (`:feature:settings`):** Searchable hub covering Appearance (Theme & Polarity, Accent, Wallpaper & Scrim), Home & Search (`showIconsOnHome`, `reduceAnimations`, `searchHistoryBoost`), Interaction & Notifications (Gestures & optional Notification Dots), System (SAF JSON Backup/Restore + Reset), About (live `BuildConfig` version, refresh rate, real `Debug.getPss()` **`88.1 MB`** even in debug!), and hidden 7-tap **Debug Diagnostics** (total PSS, Java/Native heap, refresh rate, indexed count, icon LRU cache, clear cache).
+- **Backup Migration & Reset:** `BackupCodec` legacy schema migration hook + `BackupRepository.resetToDefaults()`.
+- **Navigation Polish:** `OnboardingRoute` start gate, live `reduceAnimations` handling, `BackHandler` inside Settings sub-screens, and `v0.1.0-alpha` prerelease automation in `.github/workflows/release.yml`.
+
 ### Added (Phase 3 — Core Launcher UX)
 - **Home Screen (`:feature:home`):** *Obsidian Ridge* wallpaper + readability scrim, live `ACTION_TIME_TICK` clock (`Red Hat Display` `44sp` tabular numerals), date, lifecycle-safe `ACTION_BATTERY_CHANGED` pill, Niagara-inspired lower thumb-zone favorites & folders, smart first-run favorites seeding, swipe-up (Drawer) / swipe-down (notification shade) / swipe-right (Search) gestures, and long-press app actions sheet.
 - **Persistent Favorites Reordering:** Long-press → *Reorder favorites* enables drag-and-drop with `graphicsLayer` offset, `animateItem()` spring motion, and transactional Room persistence (`reorderHomeFavorites`).

@@ -3,7 +3,7 @@ name: Release
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - 'v*'
 
 permissions:
   contents: write
@@ -69,14 +69,20 @@ jobs:
           R8 Minification: enabled (full mode)
           EOF
 
-      - name: Determine release notes
+      - name: Determine release notes & prerelease flag
         id: notes
         run: |
-          NOTES_FILE="docs/release-notes/${GITHUB_REF_NAME}.md"
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+          NOTES_FILE="docs/release-notes/${TAG}.md"
           if [ -f "$NOTES_FILE" ]; then
             echo "file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
           else
-            echo "# Aether Launcher ${GITHUB_REF_NAME}" > dist/notes.md
+            echo "# Aether Launcher ${TAG}" > dist/notes.md
             echo "" >> dist/notes.md
             echo "See [CHANGELOG.md](CHANGELOG.md) for full details." >> dist/notes.md
             echo "file=dist/notes.md" >> "$GITHUB_OUTPUT"
@@ -87,6 +93,7 @@ jobs:
         with:
           name: Aether Launcher ${{ github.ref_name }}
           body_path: ${{ steps.notes.outputs.file }}
+          prerelease: ${{ steps.notes.outputs.prerelease }}
           files: |
             dist/*.apk
             dist/SHA256SUMS.txt

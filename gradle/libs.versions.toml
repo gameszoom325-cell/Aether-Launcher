@@ -5,7 +5,7 @@ compileSdkMinor = "1"
 targetSdk = "36"
 minSdk = "29"
 appVersionCode = "1"
-appVersionName = "0.1.0"
+appVersionName = "0.1.0-alpha"
 
 # Toolchain
 agp = "9.5.3"
