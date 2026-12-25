@@ -74,4 +74,18 @@ class BackupCodecTest {
         assertEquals(1.0f, decoded.backup.preferences.scrimAlpha)
         assertTrue(decoded.backup.folders.isEmpty())
     }
+
+    @Test
+    fun migratesLegacyBackupMissingSchemaVersion() {
+        val legacy = """
+            {
+              "appVersion": "0.0.9",
+              "exportedAtIso": "2026-12-20T00:00:00Z",
+              "preferences": { "themePolarity": "LIGHT" }
+            }
+        """.trimIndent()
+        val decoded = BackupCodec.decode(legacy) as BackupCodec.DecodeResult.Success
+        assertEquals(1, decoded.backup.schemaVersion)
+        assertEquals(ThemePolarity.LIGHT, decoded.backup.preferences.themePolarity)
+    }
 }

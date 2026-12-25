@@ -8,6 +8,7 @@ import app.aether.core.domain.backup.BackupCodec
 import app.aether.core.model.AetherBackup
 import app.aether.core.model.BackupAppCustomization
 import app.aether.core.model.BackupFolder
+import app.aether.core.model.LauncherPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -75,6 +76,17 @@ class BackupRepository @Inject constructor(
             }
             decoded
         }
+
+    suspend fun resetToDefaults() = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.appEntryDao().clearCustomizations()
+            database.folderDao().deleteAllFolderItems()
+            database.folderDao().deleteAllFolders()
+            database.gestureBindingDao().clearAll()
+            database.launchHistoryDao().clearAll()
+        }
+        preferencesRepository.replaceAll(LauncherPreferences(onboardingCompleted = true))
+    }
 
     private suspend fun applyBackup(backup: AetherBackup) {
         database.withTransaction {

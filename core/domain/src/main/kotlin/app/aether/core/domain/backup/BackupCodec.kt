@@ -35,8 +35,14 @@ object BackupCodec {
         if (bytes.size > AetherBackup.MAX_BACKUP_BYTES) {
             return DecodeResult.Error("Backup exceeds maximum allowed size (2 MB).")
         }
+        val rawObject = runCatching {
+            json.parseToJsonElement(rawJson)
+        }.getOrElse { error ->
+            return DecodeResult.Error("Invalid backup JSON: ${error.message ?: "parse error"}")
+        }
+        val migratedJson = migrateLegacyIfNeeded(rawJson, rawObject) ?: rawJson
         val parsed = runCatching {
-            json.decodeFromString(AetherBackup.serializer(), rawJson)
+            json.decodeFromString(AetherBackup.serializer(), migratedJson)
         }.getOrElse { error ->
             return DecodeResult.Error("Invalid backup JSON: ${error.message ?: "parse error"}")
         }
@@ -58,5 +64,22 @@ object BackupCodec {
             },
         )
         return DecodeResult.Success(sanitized)
+    }
+
+    /**
+     * Schema migration hook for future backup format versions (e.g., v1 -> v2).
+     * Currently normalizes legacy missing `schemaVersion` fields to v1.
+     */
+    private fun migrateLegacyIfNeeded(
+        rawJson: String,
+        element: kotlinx.serialization.json.JsonElement,
+    ): String? {
+        val obj = element as? kotlinx.serialization.json.JsonObject ?: return null
+        if ("schemaVersion" in obj) return rawJson
+        val patched = kotlinx.serialization.json.buildJsonObject {
+            put("schemaVersion", kotlinx.serialization.json.JsonPrimitive(1))
+            for ((k, v) in obj) put(k, v)
+        }
+        return json.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), patched)
     }
 }

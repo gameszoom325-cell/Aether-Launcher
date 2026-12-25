@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -116,31 +118,46 @@ class HomeActivity : ComponentActivity() {
                 }
             }
 
+            val startDest: Any = if (prefs.onboardingCompleted) HomeRoute else OnboardingRoute
+
             CompositionLocalProvider(LocalAetherIconLoader provides iconLoader) {
                 AetherTheme(darkTheme = darkTheme) {
                     val navController = rememberNavController()
                     NavHost(
                         navController = navController,
-                        startDestination = HomeRoute,
+                        startDestination = startDest,
                         enterTransition = {
-                            fadeIn(tween(AetherMotion.SURFACE_ENTER_MS)) +
+                            if (prefs.reduceAnimations) EnterTransition.None
+                            else fadeIn(tween(AetherMotion.SURFACE_ENTER_MS)) +
                                 slideInVertically(
                                     tween(AetherMotion.SURFACE_ENTER_MS, easing = AetherMotion.SurfaceEnterEasing),
                                 ) { it / 10 }
                         },
                         exitTransition = {
-                            fadeOut(tween(AetherMotion.SURFACE_EXIT_MS))
+                            if (prefs.reduceAnimations) ExitTransition.None
+                            else fadeOut(tween(AetherMotion.SURFACE_EXIT_MS))
                         },
                         popEnterTransition = {
-                            fadeIn(tween(AetherMotion.STATE_CHANGE_MS))
+                            if (prefs.reduceAnimations) EnterTransition.None
+                            else fadeIn(tween(AetherMotion.STATE_CHANGE_MS))
                         },
                         popExitTransition = {
-                            fadeOut(tween(AetherMotion.SURFACE_EXIT_MS)) +
+                            if (prefs.reduceAnimations) ExitTransition.None
+                            else fadeOut(tween(AetherMotion.SURFACE_EXIT_MS)) +
                                 slideOutVertically(
                                     tween(AetherMotion.SURFACE_EXIT_MS, easing = AetherMotion.SurfaceExitEasing),
                                 ) { it / 10 }
                         },
                     ) {
+                        composable<OnboardingRoute> {
+                            OnboardingScreen(
+                                onFinished = {
+                                    navController.navigate(HomeRoute) {
+                                        popUpTo<OnboardingRoute> { inclusive = true }
+                                    }
+                                },
+                            )
+                        }
                         composable<HomeRoute> {
                             HomeScreen(
                                 onOpenDrawer = {
@@ -149,9 +166,11 @@ class HomeActivity : ComponentActivity() {
                                 onOpenSearch = {
                                     navController.navigate(SearchRoute) { launchSingleTop = true }
                                 },
+                                onOpenSettings = {
+                                    navController.navigate(SettingsRoute) { launchSingleTop = true }
+                                },
                             )
                         }
-                        composable<OnboardingRoute> { OnboardingScreen() }
                         composable<DrawerRoute> {
                             AppDrawerScreen(
                                 onBack = { navController.popBackStack() },
@@ -166,7 +185,13 @@ class HomeActivity : ComponentActivity() {
                             )
                         }
                         composable<WidgetsRoute> { WidgetsScreen() }
-                        composable<SettingsRoute> { SettingsScreen() }
+                        composable<SettingsRoute> {
+                            SettingsScreen(
+                                onBack = { navController.popBackStack() },
+                                appVersion = BuildConfig.VERSION_NAME,
+                                appVersionCode = BuildConfig.VERSION_CODE,
+                            )
+                        }
                     }
                 }
             }

@@ -37,6 +37,9 @@ class AetherPreferencesDataSource @Inject constructor(
         val WALLPAPER_ID = stringPreferencesKey("wallpaper_id")
         val SCRIM_ALPHA = floatPreferencesKey("scrim_alpha")
         val ONE_HANDED_MODE = booleanPreferencesKey("one_handed_mode")
+        val SHOW_ICONS_ON_HOME = booleanPreferencesKey("show_icons_on_home")
+        val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
+        val SEARCH_HISTORY_BOOST = booleanPreferencesKey("search_history_boost")
         val NOTIFICATION_DOTS = booleanPreferencesKey("notification_dots")
         val INLINE_PREVIEWS = booleanPreferencesKey("inline_previews")
         val HAPTIC_GESTURES = booleanPreferencesKey("haptic_gestures")
@@ -52,6 +55,9 @@ class AetherPreferencesDataSource @Inject constructor(
             wallpaperId = prefs[Keys.WALLPAPER_ID] ?: "obsidian_ridge",
             scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.75f).coerceIn(0f, 1f),
             oneHandedMode = prefs[Keys.ONE_HANDED_MODE] ?: true,
+            showIconsOnHome = prefs[Keys.SHOW_ICONS_ON_HOME] ?: true,
+            reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
+            searchHistoryBoost = prefs[Keys.SEARCH_HISTORY_BOOST] ?: true,
             notificationDotsEnabled = prefs[Keys.NOTIFICATION_DOTS] ?: true,
             inlinePreviewsEnabled = prefs[Keys.INLINE_PREVIEWS] ?: true,
             hapticGesturesEnabled = prefs[Keys.HAPTIC_GESTURES] ?: true,
@@ -89,6 +95,18 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.ONE_HANDED_MODE] = enabled }
     }
 
+    suspend fun setShowIconsOnHome(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.SHOW_ICONS_ON_HOME] = enabled }
+    }
+
+    suspend fun setReduceAnimations(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.REDUCE_ANIMATIONS] = enabled }
+    }
+
+    suspend fun setSearchHistoryBoost(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.SEARCH_HISTORY_BOOST] = enabled }
+    }
+
     suspend fun setNotificationDotsEnabled(enabled: Boolean) {
         context.aetherDataStore.edit { it[Keys.NOTIFICATION_DOTS] = enabled }
     }
@@ -114,6 +132,9 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.WALLPAPER_ID] = prefs.wallpaperId
             dst[Keys.SCRIM_ALPHA] = prefs.scrimAlpha.coerceIn(0f, 1f)
             dst[Keys.ONE_HANDED_MODE] = prefs.oneHandedMode
+            dst[Keys.SHOW_ICONS_ON_HOME] = prefs.showIconsOnHome
+            dst[Keys.REDUCE_ANIMATIONS] = prefs.reduceAnimations
+            dst[Keys.SEARCH_HISTORY_BOOST] = prefs.searchHistoryBoost
             dst[Keys.NOTIFICATION_DOTS] = prefs.notificationDotsEnabled
             dst[Keys.INLINE_PREVIEWS] = prefs.inlinePreviewsEnabled
             dst[Keys.HAPTIC_GESTURES] = prefs.hapticGesturesEnabled

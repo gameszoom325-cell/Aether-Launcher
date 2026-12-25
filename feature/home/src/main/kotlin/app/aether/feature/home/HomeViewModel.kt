@@ -11,10 +11,14 @@ import app.aether.core.model.FolderInfo
 import app.aether.core.system.device.BatteryStatus
 import app.aether.core.system.device.ClockTick
 import app.aether.core.system.device.DeviceStatusMonitor
+import app.aether.core.system.notifications.NotificationBadgeStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -31,7 +35,11 @@ data class HomeUiState(
     val favorites: ImmutableList<AppEntry> = persistentListOf(),
     val folders: ImmutableList<FolderInfo> = persistentListOf(),
     val allApps: ImmutableList<AppEntry> = persistentListOf(),
+    val notificationCounts: ImmutableMap<String, Int> = persistentMapOf(),
+    val notificationDotsEnabled: Boolean = true,
+    val wallpaperId: String = "obsidian_ridge",
     val scrimAlpha: Float = 0.75f,
+    val showIconsOnHome: Boolean = true,
     val hapticGesturesEnabled: Boolean = true,
 )
 
@@ -44,31 +52,27 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
 
     val uiState: StateFlow<HomeUiState> = combine(
-        deviceStatusMonitor.observeClock(),
-        deviceStatusMonitor.observeBattery(),
+        combine(
+            deviceStatusMonitor.observeClock(),
+            deviceStatusMonitor.observeBattery(),
+            NotificationBadgeStore.state,
+        ) { clock, battery, notifs -> Triple(clock, battery, notifs) },
         appCatalogRepository.homeFavorites,
         folderRepository.folders,
         appCatalogRepository.allApps,
         preferencesRepository.preferences,
-    ) { args ->
-        @Suppress("UNCHECKED_CAST")
-        val clock = args[0] as ClockTick
-        val battery = args[1] as BatteryStatus
-        @Suppress("UNCHECKED_CAST")
-        val favs = args[2] as List<AppEntry>
-        @Suppress("UNCHECKED_CAST")
-        val folders = args[3] as List<FolderInfo>
-        @Suppress("UNCHECKED_CAST")
-        val all = args[4] as List<AppEntry>
-        val prefs = args[5] as app.aether.core.model.LauncherPreferences
-
+    ) { (clock, battery, notifs), favs, folders, all, prefs ->
         HomeUiState(
             clock = clock,
             battery = battery,
             favorites = favs.filter { !it.isHidden }.toImmutableList(),
             folders = folders.toImmutableList(),
             allApps = all.filter { !it.isHidden }.toImmutableList(),
+            notificationCounts = notifs.countsByPackage.toImmutableMap(),
+            notificationDotsEnabled = prefs.notificationDotsEnabled,
+            wallpaperId = prefs.wallpaperId,
             scrimAlpha = prefs.scrimAlpha,
+            showIconsOnHome = prefs.showIconsOnHome,
             hapticGesturesEnabled = prefs.hapticGesturesEnabled,
         )
     }.stateIn(

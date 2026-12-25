@@ -85,6 +85,7 @@ private val DATE_FMT = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.getDefau
 fun HomeScreen(
     onOpenDrawer: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -131,18 +132,20 @@ fun HomeScreen(
                 )
             },
     ) {
-        // Obsidian Ridge wallpaper + readability scrim (zero blur overhead!)
-        Image(
-            painter = painterResource(DsR.drawable.wallpaper_obsidian_ridge),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AetherColors.DarkBackground.copy(alpha = state.scrimAlpha)),
-        )
+        // Wallpaper + readability scrim (zero blur overhead!)
+        if (state.wallpaperId != "solid") {
+            Image(
+                painter = painterResource(DsR.drawable.wallpaper_obsidian_ridge),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AetherColors.DarkBackground.copy(alpha = state.scrimAlpha)),
+            )
+        }
 
         Column(
             modifier = Modifier
@@ -177,6 +180,9 @@ fun HomeScreen(
                     shape = AetherShapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
                     border = BorderStroke(AetherSize.Hairline, AetherThemeTokens.colors.divider),
+                    modifier = Modifier
+                        .clip(AetherShapes.small)
+                        .clickable(role = Role.Button, onClick = onOpenSettings),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -250,8 +256,10 @@ fun HomeScreen(
 
                     AetherFavoriteAppRow(
                         label = app.displayLabel,
-                        iconBitmap = icon,
-                        fallbackIconRes = DsR.drawable.ic_aether_apps,
+                        iconBitmap = if (state.showIconsOnHome) icon else null,
+                        fallbackIconRes = if (state.showIconsOnHome) DsR.drawable.ic_aether_apps else null,
+                        hasNotification = state.notificationDotsEnabled &&
+                            (state.notificationCounts[app.packageName] ?: 0) > 0,
                         trailingHint = if (reorderMode) "Drag" else null,
                         onClick = {
                             if (!reorderMode) viewModel.launchApp(app)
@@ -451,6 +459,15 @@ fun HomeScreen(
                         onClick = {
                             viewModel.openAppInfo(app)
                             contextApp = null
+                        },
+                    )
+                    AetherHairlineDivider()
+                    AetherSettingsRow(
+                        title = "Aether settings",
+                        leadingIconRes = DsR.drawable.ic_aether_settings,
+                        onClick = {
+                            contextApp = null
+                            onOpenSettings()
                         },
                     )
                 }

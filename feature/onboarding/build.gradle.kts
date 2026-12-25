@@ -29,6 +29,7 @@ composeCompiler {
 dependencies {
     implementation(projects.core.designsystem)
     implementation(projects.core.model)
+    implementation(projects.core.domain)
     implementation(projects.core.system)
     implementation(projects.core.data)
     implementation(libs.androidx.lifecycle.runtime.compose)

@@ -35,6 +35,12 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setOneHandedMode(enabled: Boolean) = dataSource.setOneHandedMode(enabled)
 
+    suspend fun setShowIconsOnHome(enabled: Boolean) = dataSource.setShowIconsOnHome(enabled)
+
+    suspend fun setReduceAnimations(enabled: Boolean) = dataSource.setReduceAnimations(enabled)
+
+    suspend fun setSearchHistoryBoost(enabled: Boolean) = dataSource.setSearchHistoryBoost(enabled)
+
     suspend fun setNotificationDotsEnabled(enabled: Boolean) =
         dataSource.setNotificationDotsEnabled(enabled)
 
