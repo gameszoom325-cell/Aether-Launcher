@@ -1,0 +1,37 @@
+# Gradle
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Signing / Secrets (never commit!)
+*.jks
+*.keystore
+signing.properties
+keystore.properties
+google-services.json
+
+# OS / Temp
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+/hs_err_pid*
+
+# Profiler / Macrobenchmark outputs
+**/benchmark-output/
+*.perfetto-trace
+*.hprof
+
+# Generated baseline profiles are committed ONLY in app/src/main/baselineProfiles when verified
