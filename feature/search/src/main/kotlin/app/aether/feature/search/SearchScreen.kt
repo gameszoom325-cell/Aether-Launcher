@@ -5,7 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
@@ -27,21 +30,26 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aether.core.designsystem.R as DsR
-import app.aether.core.designsystem.component.AetherCard
 import app.aether.core.designsystem.component.AetherEmptyState
 import app.aether.core.designsystem.component.AetherHairlineDivider
 import app.aether.core.designsystem.component.AetherIconTile
@@ -49,60 +57,95 @@ import app.aether.core.designsystem.component.AetherSearchPill
 import app.aether.core.designsystem.component.AetherSectionHeader
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.rememberLazyAppIcon
+import app.aether.core.designsystem.theme.AetherColors
 import app.aether.core.designsystem.theme.AetherShapes
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.model.AppEntry
+import kotlinx.coroutines.delay
 
 /**
- * Bottom-anchored, one-handed instant Search & Quick Calc screen matching Stitch `search`.
- * Connected directly to Aether's offline FuzzySearchEngine (< 1 ms average latency).
+ * Redesigned Aether Aurora Search & Quick Calc screen.
+ * Open, borderless, ambient indigo/navy wash, instant fuzzy matches,
+ * luminous Quick Calc result strip, and contentType-optimized LazyColumn.
  */
 @Composable
 fun SearchScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenWidgets: () -> Unit = onOpenSettings,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val focusRequester = remember { FocusRequester() }
+    val isDarkBg = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
+    var copiedFlash by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         runCatching { focusRequester.requestFocus() }
     }
+    LaunchedEffect(copiedFlash) {
+        if (copiedFlash) {
+            delay(1400)
+            copiedFlash = false
+        }
+    }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .imePadding(),
+            .background(
+                Brush.verticalGradient(
+                    colors = if (isDarkBg) {
+                        listOf(Color(0xFF0A1029), Color(0xFF060A18), Color(0xFF0C1230))
+                    } else {
+                        listOf(Color(0xFFECF2FF), Color(0xFFF3F6FF), Color(0xFFE7EEFF))
+                    },
+                ),
+            ),
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = AetherSpacing.PageMargin, vertical = AetherSpacing.Md),
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .imePadding(),
         ) {
-            if (state.calcResult != null) {
-                val calc = state.calcResult!!
-                item(key = "header_calc") {
-                    AetherSectionHeader(title = "Quick Calc")
-                }
-                item(key = "card_calc") {
-                    AetherCard(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Aether Calc", calc.formattedResult))
-                        },
-                        modifier = Modifier.padding(bottom = AetherSpacing.Md),
-                    ) {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 18.dp),
+            ) {
+                if (state.calcResult != null) {
+                    val calc = state.calcResult!!
+                    item(key = "header_calc", contentType = "header") {
+                        AetherSectionHeader(
+                            title = "Quick Calc",
+                            trailingMono = if (copiedFlash) "COPIED" else "TAP TO COPY",
+                        )
+                    }
+                    item(key = "card_calc", contentType = "calc") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = AetherSpacing.Md, vertical = 18.dp),
+                                .padding(bottom = 18.dp)
+                                .clip(AetherShapes.large)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            AetherThemeTokens.colors.accent.copy(alpha = 0.22f),
+                                            AetherThemeTokens.colors.violet.copy(alpha = 0.20f),
+                                        ),
+                                    ),
+                                )
+                                .clickable {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Aether Calc", calc.formattedResult))
+                                    copiedFlash = true
+                                }
+                                .padding(horizontal = 20.dp, vertical = 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -114,112 +157,157 @@ fun SearchScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Spacer(modifier = Modifier.width(AetherSpacing.Md))
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = calc.formattedResult,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 28.sp,
+                                ),
+                                color = AetherThemeTokens.colors.cyan,
                             )
+                        }
+                    }
+                }
+
+                if (state.query.isBlank()) {
+                    if (state.recentQueries.isNotEmpty()) {
+                        item(key = "header_recent_q", contentType = "header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                AetherSectionHeader(
+                                    title = "Recent Searches",
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "Clear",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AetherThemeTokens.colors.accent,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable(role = Role.Button, onClick = viewModel::clearSearchHistory)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        item(key = "row_recent_q", contentType = "recent_queries") {
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                contentPadding = PaddingValues(bottom = 14.dp),
+                            ) {
+                                items(
+                                    count = state.recentQueries.size,
+                                    key = { idx -> "rq:${state.recentQueries[idx]}" },
+                                ) { idx ->
+                                    val q = state.recentQueries[idx]
+                                    app.aether.core.designsystem.component.AetherChip(
+                                        label = q,
+                                        onClick = { viewModel.onQueryChange(q) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (state.recentApps.isNotEmpty()) {
+                        item(key = "header_recent", contentType = "header") {
+                            AetherSectionHeader(title = "Recent")
+                        }
+                        itemsIndexed(
+                            items = state.recentApps,
+                            key = { _, app -> "recent:${app.key}" },
+                            contentType = { _, _ -> "app_row" },
+                        ) { _, app ->
+                            SearchAppRow(
+                                app = app,
+                                isTopMatch = false,
+                                onClick = {
+                                    viewModel.launchApp(app)
+                                    onBack()
+                                },
+                            )
+                        }
+                    } else if (state.recentQueries.isEmpty()) {
+                        item(key = "empty_hint", contentType = "empty") {
+                            AetherEmptyState(
+                                title = "Instant offline search",
+                                message = "Type prefixes like \"chr\", typos like \"camra\", or math like \"250*4\".",
+                            )
+                        }
+                    }
+                } else if (state.appMatches.isEmpty() && state.settingMatches.isEmpty() && state.calcResult == null) {
+                    item(key = "empty_results", contentType = "empty") {
+                        AetherEmptyState(
+                            title = "No results for \"${state.query}\"",
+                            message = "Try a shorter prefix or check hidden apps in the drawer.",
+                            actionLabel = "Clear search",
+                            onAction = viewModel::clearQuery,
+                        )
+                    }
+                } else {
+                    if (state.appMatches.isNotEmpty()) {
+                        item(key = "header_apps", contentType = "header") {
+                            AetherSectionHeader(title = "Apps")
+                        }
+                        itemsIndexed(
+                            items = state.appMatches,
+                            key = { _, match -> match.stableKey },
+                            contentType = { _, _ -> "app_row" },
+                        ) { index, match ->
+                            SearchAppRow(
+                                app = match.app,
+                                isTopMatch = index == 0,
+                                onClick = {
+                                    viewModel.launchApp(match.app)
+                                    onBack()
+                                },
+                            )
+                        }
+                    }
+
+                    if (state.settingMatches.isNotEmpty()) {
+                        item(key = "header_actions", contentType = "header") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            AetherSectionHeader(title = "Actions & Settings")
+                        }
+                        itemsIndexed(
+                            items = state.settingMatches,
+                            key = { _, item -> item.stableKey },
+                            contentType = { _, _ -> "setting_row" },
+                        ) { _, item ->
+                            AetherSettingsRow(
+                                title = item.title,
+                                subtitle = item.subtitle,
+                                leadingIconRes = DsR.drawable.ic_aether_settings,
+                                leadingTint = AetherThemeTokens.colors.lavender,
+                                onClick = {
+                                if (item.routeKey == "widgets") onOpenWidgets() else onOpenSettings()
+                            },
+                            )
+                            AetherHairlineDivider()
                         }
                     }
                 }
             }
 
-            if (state.query.isBlank()) {
-                if (state.recentApps.isNotEmpty()) {
-                    item(key = "header_recent") {
-                        AetherSectionHeader(title = "Recent")
-                    }
-                    itemsIndexed(
-                        items = state.recentApps,
-                        key = { _, app -> "recent:${app.key}" },
-                    ) { _, app ->
-                        SearchAppRow(
-                            app = app,
-                            isTopMatch = false,
-                            onClick = {
-                                viewModel.launchApp(app)
-                                onBack()
-                            },
-                        )
-                        AetherHairlineDivider(modifier = Modifier.padding(start = 56.dp))
-                    }
-                } else {
-                    item(key = "empty_hint") {
-                        AetherEmptyState(
-                            title = "Instant offline search",
-                            message = "Type app prefixes like \"chr\", typos like \"camra\", or math like \"250*4\".",
-                        )
-                    }
-                }
-            } else if (state.appMatches.isEmpty() && state.settingMatches.isEmpty() && state.calcResult == null) {
-                item(key = "empty_results") {
-                    AetherEmptyState(
-                        title = "No results for \"${state.query}\"",
-                        message = "Try a shorter prefix or check hidden apps in the drawer.",
-                        actionLabel = "Clear search",
-                        onAction = viewModel::clearQuery,
-                    )
-                }
-            } else {
-                if (state.appMatches.isNotEmpty()) {
-                    item(key = "header_apps") {
-                        AetherSectionHeader(title = "Apps")
-                    }
-                    itemsIndexed(
-                        items = state.appMatches,
-                        key = { _, match -> match.stableKey },
-                    ) { index, match ->
-                        SearchAppRow(
-                            app = match.app,
-                            isTopMatch = index == 0,
-                            onClick = {
-                                viewModel.launchApp(match.app)
-                                onBack()
-                            },
-                        )
-                        AetherHairlineDivider(modifier = Modifier.padding(start = 56.dp))
-                    }
-                }
-
-                if (state.settingMatches.isNotEmpty()) {
-                    item(key = "header_actions") {
-                        Spacer(modifier = Modifier.height(AetherSpacing.Sm))
-                        AetherSectionHeader(title = "Actions & Settings")
-                    }
-                    itemsIndexed(
-                        items = state.settingMatches,
-                        key = { _, item -> item.stableKey },
-                    ) { _, item ->
-                        AetherSettingsRow(
-                            title = item.title,
-                            subtitle = item.subtitle,
-                            leadingIconRes = DsR.drawable.ic_aether_settings,
-                            onClick = onOpenSettings,
-                        )
-                        AetherHairlineDivider()
-                    }
-                }
-            }
+            // Bottom thumb-zone glowing Aurora search pill
+            AetherSearchPill(
+                placeholder = "Search apps or calculate…",
+                query = state.query,
+                onQueryChange = viewModel::onQueryChange,
+                onClear = viewModel::clearQuery,
+                focused = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(
+                    onGo = { if (viewModel.launchTopMatch()) onBack() },
+                ),
+                modifier = Modifier
+                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .focusRequester(focusRequester),
+            )
         }
-
-        // Bottom thumb-zone search bar matching Stitch `search`
-        AetherSearchPill(
-            placeholder = "Search apps or calculate…",
-            query = state.query,
-            onQueryChange = viewModel::onQueryChange,
-            onClear = viewModel::clearQuery,
-            focused = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(
-                onGo = {
-                    if (viewModel.launchTopMatch()) onBack()
-                },
-            ),
-            modifier = Modifier
-                .padding(horizontal = AetherSpacing.PageMargin, vertical = AetherSpacing.Md)
-                .focusRequester(focusRequester),
-        )
     }
 }
 
@@ -235,24 +323,28 @@ private fun SearchAppRow(
         activityName = app.activityName,
         userSerial = app.userSerial,
         versionCode = app.lastUpdatedMs,
-        size = 38.dp,
+        size = 40.dp,
     )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .clip(AetherShapes.large)
+            .then(
+                if (isTopMatch) Modifier.background(AetherThemeTokens.colors.accent.copy(alpha = 0.14f))
+                else Modifier,
+            )
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = AetherSpacing.Sm),
+            .padding(horizontal = if (isTopMatch) 12.dp else 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AetherIconTile(
-            size = 38.dp,
+            size = 40.dp,
             shape = AetherShapes.medium,
             bitmap = icon,
-            iconRes = DsR.drawable.ic_aether_apps,
-            borderColor = if (isTopMatch) AetherThemeTokens.colors.accent else AetherThemeTokens.colors.divider,
+            iconRes = if (icon == null) DsR.drawable.ic_aether_apps else null,
         )
-        Spacer(modifier = Modifier.width(AetherSpacing.Md))
+        Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = app.displayLabel,
             style = MaterialTheme.typography.titleMedium.copy(
@@ -264,11 +356,18 @@ private fun SearchAppRow(
             modifier = Modifier.weight(1f),
         )
         if (isTopMatch) {
-            Text(
-                text = "Launch",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(AetherThemeTokens.colors.accentBrush)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    text = "Launch",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onPrimary,
+                )
+            }
         }
     }
 }

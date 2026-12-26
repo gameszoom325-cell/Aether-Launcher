@@ -3,10 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Strictly required by Android launchers to list installed launchable apps (API 30+). -->
-    <!-- NOTE: INTERNET permission is intentionally NOT requested in the core launcher. -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+
+    <!-- Used strictly when the user explicitly taps Download on a Google Fonts / OFL typeface.
+         Zero background network traffic, zero analytics, zero telemetry. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".AetherApp"

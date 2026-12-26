@@ -6,6 +6,8 @@ import app.aether.core.database.FolderItemEntity
 import app.aether.core.model.FolderInfo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -15,11 +17,14 @@ import javax.inject.Singleton
 class FolderRepository @Inject constructor(
     private val folderDao: FolderDao,
 ) {
-    val folders: Flow<List<FolderInfo>> = folderDao.observeFoldersWithItems().map { relations ->
-        relations.map { rel ->
-            rel.folder.toModel(rel.items.sortedBy { it.rank }.map { it.appKey })
+    val folders: Flow<List<FolderInfo>> = folderDao.observeFoldersWithItems()
+        .map { relations ->
+            relations.map { rel ->
+                rel.folder.toModel(rel.items.sortedBy { it.rank }.map { it.appKey })
+            }
         }
-    }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
 
     suspend fun createFolder(title: String, homeRank: Int): Long = withContext(Dispatchers.IO) {
         folderDao.upsertFolder(

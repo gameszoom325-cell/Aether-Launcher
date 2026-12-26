@@ -18,10 +18,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,28 +52,37 @@ class AppCatalogRepository @Inject constructor(
     private val initialized = AtomicBoolean(false)
 
     private val _searchIndex = MutableStateFlow<List<FuzzySearchEngine.IndexedApp>>(emptyList())
-    val indexedCount: StateFlow<Int> = MutableStateFlow(0).also { counter ->
-        appScope.launch { _searchIndex.collect { counter.value = it.size } }
-    }.asStateFlow()
+    private val _indexedCount = MutableStateFlow(0)
+    val indexedCount: StateFlow<Int> = _indexedCount.asStateFlow()
 
     @Volatile
     private var usageStatsCache: Map<String, AppUsageStat> = emptyMap()
 
-    val allApps: Flow<List<AppEntry>> = appEntryDao.observeAll().map { rows ->
-        rows.map { it.toModel() }
-    }
+    // Single shared Room mapping off the main thread (eliminates 4x duplicate row-to-model mapping).
+    val allApps: Flow<List<AppEntry>> = appEntryDao.observeAll()
+        .map { rows -> rows.map { it.toModel() } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+        .shareIn(
+            scope = appScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            replay = 1,
+        )
 
-    val homeFavorites: Flow<List<AppEntry>> = appEntryDao.observeHomeFavorites().map { rows ->
-        rows.map { it.toModel() }
-    }
+    val homeFavorites: Flow<List<AppEntry>> = appEntryDao.observeHomeFavorites()
+        .map { rows -> rows.map { it.toModel() } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
 
-    val drawerPinned: Flow<List<AppEntry>> = appEntryDao.observeDrawerPinned().map { rows ->
-        rows.map { it.toModel() }
-    }
+    val drawerPinned: Flow<List<AppEntry>> = appEntryDao.observeDrawerPinned()
+        .map { rows -> rows.map { it.toModel() } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
 
-    val hiddenApps: Flow<List<AppEntry>> = appEntryDao.observeHidden().map { rows ->
-        rows.map { it.toModel() }
-    }
+    val hiddenApps: Flow<List<AppEntry>> = appEntryDao.observeHidden()
+        .map { rows -> rows.map { it.toModel() } }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
 
     val recentApps: Flow<List<AppEntry>> = combine(
         launchHistoryDao.observeRecentAppKeys(limit = 8),
@@ -80,6 +93,8 @@ class AppCatalogRepository @Inject constructor(
             byKey[row.appKey]?.takeIf { !it.isHidden }
         }.take(4)
     }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
 
     suspend fun reorderHomeFavorites(orderedKeys: List<String>) {
         withContext(Dispatchers.IO) {
@@ -230,8 +245,19 @@ class AppCatalogRepository @Inject constructor(
             is PackageChangeEvent.Added -> applyPackageDelta(existing, event.packageName, event.userSerial)
             is PackageChangeEvent.Changed -> applyPackageDelta(existing, event.packageName, event.userSerial)
             is PackageChangeEvent.Available -> {
+                val batchUpsert = ArrayList<AppEntry>()
+                val batchDelete = ArrayList<String>()
                 for (pkg in event.packageNames) {
-                    applyPackageDelta(existing, pkg, event.userSerial)
+                    val discovered = discoverySource.loadAppsForPackage(pkg, event.userSerial)
+                    val diff = AppIndexDiff.mergePackageUpdate(existing, pkg, event.userSerial, discovered)
+                    batchUpsert.addAll(diff.toUpsert)
+                    batchDelete.addAll(diff.toDeleteKeys)
+                }
+                if (batchUpsert.isNotEmpty() || batchDelete.isNotEmpty()) {
+                    database.withTransaction {
+                        if (batchUpsert.isNotEmpty()) appEntryDao.upsertAll(batchUpsert.map { it.toEntity() })
+                        if (batchDelete.isNotEmpty()) appEntryDao.deleteByKeys(batchDelete)
+                    }
                 }
             }
             is PackageChangeEvent.Removed -> {

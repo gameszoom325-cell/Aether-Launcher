@@ -4,7 +4,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 
 /**
- * Provides the currently persisted custom gallery wallpaper bitmap (if any)
- * across launcher surfaces without redundant disk decoding.
+ * Provides decoded custom gallery wallpapers across launcher surfaces without
+ * redundant disk reads or bitmap churn.
  */
 val LocalCustomWallpaperBitmap = staticCompositionLocalOf<ImageBitmap?> { null }
+val LocalDrawerWallpaperBitmap = staticCompositionLocalOf<ImageBitmap?> { null }

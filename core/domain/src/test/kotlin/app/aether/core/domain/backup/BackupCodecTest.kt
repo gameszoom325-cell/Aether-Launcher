@@ -110,4 +110,76 @@ class BackupCodecTest {
         assertEquals(false, decoded.backup.preferences.starParticlesEnabled)
         assertEquals(true, decoded.backup.preferences.clockAnimationsEnabled)
     }
+
+    @Test
+    fun roundTripsFontPreferencesAndDefaultsForLegacyBackups() {
+        val original = AetherBackup(
+            schemaVersion = 1,
+            appVersion = "0.1.2",
+            exportedAtIso = "2026-12-26T00:00:00Z",
+            preferences = LauncherPreferences(
+                fontFamily = app.aether.core.model.AppFontFamily.GRENZE_GOTISCH,
+                fontApplyScope = app.aether.core.model.FontApplyScope.CLOCK_ONLY,
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(original)) as BackupCodec.DecodeResult.Success
+        assertEquals(app.aether.core.model.AppFontFamily.GRENZE_GOTISCH, decoded.backup.preferences.fontFamily)
+        assertEquals(app.aether.core.model.FontApplyScope.CLOCK_ONLY, decoded.backup.preferences.fontApplyScope)
+
+        val legacy = """{"schemaVersion":1,"appVersion":"0.1.0","exportedAtIso":"2026-12-20T00:00:00Z"}"""
+        val legacyDecoded = BackupCodec.decode(legacy) as BackupCodec.DecodeResult.Success
+        assertEquals(app.aether.core.model.AppFontFamily.PLUS_JAKARTA_SANS, legacyDecoded.backup.preferences.fontFamily)
+        assertEquals(app.aether.core.model.FontApplyScope.ALL, legacyDecoded.backup.preferences.fontApplyScope)
+    }
+
+    @Test
+    fun roundTripsAndSanitizesPhase4And5Preferences() {
+        val original = AetherBackup(
+            schemaVersion = 1,
+            appVersion = "0.2.0",
+            exportedAtIso = "2026-12-26T08:00:00Z",
+            preferences = LauncherPreferences(
+                fontWeight = app.aether.core.model.AppFontWeight.SEMIBOLD,
+                wallpaperBlurDp = 12f,
+                wallpaperOpacity = 0.85f,
+                drawerWallpaperBlurDp = 18f,
+                drawerWallpaperOpacity = 0.70f,
+                recentWallpaperIds = listOf("aurora_nebula", "wp_123"),
+                useWallpaperAccent = true,
+                extractedAccentArgb = 0xFF22D3EEL,
+                extractedSecondaryArgb = 0xFF8B5CF6L,
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(original)) as BackupCodec.DecodeResult.Success
+        assertEquals(app.aether.core.model.AppFontWeight.SEMIBOLD, decoded.backup.preferences.fontWeight)
+        assertEquals(12f, decoded.backup.preferences.wallpaperBlurDp)
+        assertEquals(0.85f, decoded.backup.preferences.wallpaperOpacity)
+        assertEquals(18f, decoded.backup.preferences.drawerWallpaperBlurDp)
+        assertEquals(0.70f, decoded.backup.preferences.drawerWallpaperOpacity)
+        assertEquals(listOf("aurora_nebula", "wp_123"), decoded.backup.preferences.recentWallpaperIds)
+        assertEquals(true, decoded.backup.preferences.useWallpaperAccent)
+        assertEquals(0xFF22D3EEL, decoded.backup.preferences.extractedAccentArgb)
+
+        val outOfRange = """
+            {
+              "schemaVersion": 1,
+              "appVersion": "0.2.0",
+              "exportedAtIso": "2026-12-26T08:00:00Z",
+              "preferences": {
+                "wallpaperBlurDp": 99.0,
+                "wallpaperOpacity": 0.01,
+                "drawerWallpaperBlurDp": -5.0,
+                "drawerWallpaperOpacity": 3.5,
+                "recentWallpaperIds": ["a", "a", " ", "b", "c", "d", "e", "f", "g", "h", "i"]
+              }
+            }
+        """.trimIndent()
+        val clamped = (BackupCodec.decode(outOfRange) as BackupCodec.DecodeResult.Success).backup.preferences
+        assertEquals(24f, clamped.wallpaperBlurDp)
+        assertEquals(0.25f, clamped.wallpaperOpacity)
+        assertEquals(0f, clamped.drawerWallpaperBlurDp)
+        assertEquals(1.0f, clamped.drawerWallpaperOpacity)
+        assertEquals(8, clamped.recentWallpaperIds.size)
+        assertEquals("a", clamped.recentWallpaperIds.first())
+    }
 }

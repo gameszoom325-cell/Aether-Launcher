@@ -51,13 +51,38 @@ object BackupCodec {
                 "Unsupported backup schema version ${parsed.schemaVersion} (max ${AetherBackup.CURRENT_SCHEMA_VERSION}).",
             )
         }
-        // Sanitize numeric bounds & strip blank keys defensively.
+        // Sanitize numeric bounds (guarding NaN/Infinity) & strip blank keys defensively.
+        val p = parsed.preferences
         val sanitized = parsed.copy(
-            preferences = parsed.preferences.copy(
-                scrimAlpha = parsed.preferences.scrimAlpha.coerceIn(0f, 1f),
-                wallpaperZoom = parsed.preferences.wallpaperZoom.coerceIn(1.0f, 3.0f),
-                wallpaperOffsetX = parsed.preferences.wallpaperOffsetX.coerceIn(-1f, 1f),
-                wallpaperOffsetY = parsed.preferences.wallpaperOffsetY.coerceIn(-1f, 1f),
+            preferences = p.copy(
+                scrimAlpha = p.scrimAlpha.safeClamp(0f, 1f, 0.15f),
+                wallpaperZoom = p.wallpaperZoom.safeClamp(1.0f, 3.0f, 1.0f),
+                wallpaperOffsetX = p.wallpaperOffsetX.safeClamp(-1f, 1f, 0f),
+                wallpaperOffsetY = p.wallpaperOffsetY.safeClamp(-1f, 1f, 0f),
+                wallpaperBlurDp = p.wallpaperBlurDp.safeClamp(0f, 24f, 0f),
+                wallpaperOpacity = p.wallpaperOpacity.safeClamp(0.25f, 1.0f, 1.0f),
+                drawerScrimAlpha = p.drawerScrimAlpha.safeClamp(0f, 1f, 0.42f),
+                drawerWallpaperZoom = p.drawerWallpaperZoom.safeClamp(1.0f, 3.0f, 1.0f),
+                drawerWallpaperOffsetX = p.drawerWallpaperOffsetX.safeClamp(-1f, 1f, 0f),
+                drawerWallpaperOffsetY = p.drawerWallpaperOffsetY.safeClamp(-1f, 1f, 0f),
+                drawerWallpaperBlurDp = p.drawerWallpaperBlurDp.safeClamp(0f, 24f, 0f),
+                drawerWallpaperOpacity = p.drawerWallpaperOpacity.safeClamp(0.25f, 1.0f, 1.0f),
+                iconLabelScale = p.iconLabelScale.safeClamp(0.85f, 1.25f, 1.0f),
+                homeGridColumns = p.homeGridColumns.coerceIn(3, 5),
+                homeIconSizeDp = p.homeIconSizeDp.coerceIn(32, 56),
+                homeRowSpacingDp = p.homeRowSpacingDp.coerceIn(0, 12),
+                drawerGridColumns = p.drawerGridColumns.coerceIn(3, 5),
+                drawerIconSizeDp = p.drawerIconSizeDp.coerceIn(32, 56),
+                recentWallpaperIds = p.recentWallpaperIds
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .take(8),
+                recentSearchQueries = p.recentSearchQueries
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .take(8),
             ),
             appCustomizations = parsed.appCustomizations.filter { it.key.isNotBlank() },
             folders = parsed.folders.mapNotNull { folder ->
@@ -68,6 +93,9 @@ object BackupCodec {
         )
         return DecodeResult.Success(sanitized)
     }
+
+    private fun Float.safeClamp(min: Float, max: Float, fallback: Float): Float =
+        if (isFinite()) coerceIn(min, max) else fallback
 
     /**
      * Schema migration hook for future backup format versions (e.g., v1 -> v2).

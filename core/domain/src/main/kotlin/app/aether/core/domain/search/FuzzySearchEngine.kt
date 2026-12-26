@@ -64,7 +64,7 @@ class FuzzySearchEngine(
         if (normalizedQuery.isEmpty()) return results
 
         val now = nowProvider()
-        val matches = ArrayList<SearchResult.AppMatch>(min(index.size, 32))
+        val matches = ArrayList<ScoredAppMatch>(min(index.size, 32))
 
         for (i in index.indices) {
             val item = index[i]
@@ -73,26 +73,34 @@ class FuzzySearchEngine(
             val scored = scoreApp(normalizedQuery, item) ?: continue
             val usageBoost = computeUsageBoost(usageStats[item.app.key], now)
             matches.add(
-                SearchResult.AppMatch(
-                    app = item.app,
-                    score = scored.score + usageBoost,
-                    matchIndices = scored.indices,
+                ScoredAppMatch(
+                    match = SearchResult.AppMatch(
+                        app = item.app,
+                        score = scored.score + usageBoost,
+                        matchIndices = scored.indices,
+                    ),
+                    sortKey = item.normalizedLabel,
                 ),
             )
         }
 
         matches.sortWith(
-            compareByDescending<SearchResult.AppMatch> { it.score }
-                .thenBy { it.app.displayLabel.lowercase() },
+            compareByDescending<ScoredAppMatch> { it.match.score }
+                .thenBy { it.sortKey },
         )
 
         val limit = min(matches.size, maxResults)
         for (i in 0 until limit) {
-            results.add(matches[i])
+            results.add(matches[i].match)
         }
 
         return results
     }
+
+    private data class ScoredAppMatch(
+        val match: SearchResult.AppMatch,
+        val sortKey: String,
+    )
 
     private data class MatchScore(val score: Int, val indices: List<Int>)
 
@@ -102,13 +110,13 @@ class FuzzySearchEngine(
 
         // 1. Exact match
         if (label == query) {
-            return MatchScore(1000, IntArray(query.length) { it }.toList())
+            return MatchScore(1000, List(query.length) { it })
         }
 
         // 2. Direct prefix ("chr" -> "chrome")
         if (label.startsWith(query)) {
             val lengthBonus = (40 - (label.length - query.length)).coerceIn(0, 40)
-            return MatchScore(800 + lengthBonus, IntArray(query.length) { it }.toList())
+            return MatchScore(800 + lengthBonus, List(query.length) { it })
         }
 
         // 3. Token prefix ("foc" -> "firefox focus")
@@ -170,34 +178,42 @@ class FuzzySearchEngine(
     }
 
     /**
-     * Bounded optimal string alignment (Damerau-Levenshtein) supporting adjacent transpositions
-     * ("chorme" -> "chrome"), deletions ("camra" -> "camera"), insertions, and substitutions.
+     * Bounded optimal string alignment (Damerau-Levenshtein) using rolling 1D rows
+     * to avoid per-token 2D array allocations during rapid search typing.
      */
     internal fun boundedDamerauLevenshtein(a: String, b: String, maxDist: Int): Int {
         val n = a.length
         val m = b.length
         if (abs(n - m) > maxDist) return maxDist + 1
-        val dp = Array(n + 1) { IntArray(m + 1) }
-        for (i in 0..n) dp[i][0] = i
-        for (j in 0..m) dp[0][j] = j
+        var prevPrev = IntArray(m + 1)
+        var prev = IntArray(m + 1)
+        var curr = IntArray(m + 1)
+        for (j in 0..m) prev[j] = j
 
         for (i in 1..n) {
-            var rowMin = Int.MAX_VALUE
+            curr[0] = i
+            var rowMin = i
+            val ai = a[i - 1]
             for (j in 1..m) {
-                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                val bj = b[j - 1]
+                val cost = if (ai == bj) 0 else 1
                 var v = min(
-                    min(dp[i - 1][j] + 1, dp[i][j - 1] + 1),
-                    dp[i - 1][j - 1] + cost,
+                    min(prev[j] + 1, curr[j - 1] + 1),
+                    prev[j - 1] + cost,
                 )
-                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) {
-                    v = min(v, dp[i - 2][j - 2] + 1)
+                if (i > 1 && j > 1 && ai == b[j - 2] && a[i - 2] == bj) {
+                    v = min(v, prevPrev[j - 2] + 1)
                 }
-                dp[i][j] = v
+                curr[j] = v
                 if (v < rowMin) rowMin = v
             }
             if (rowMin > maxDist) return maxDist + 1
+            val tmp = prevPrev
+            prevPrev = prev
+            prev = curr
+            curr = tmp
         }
-        return dp[n][m]
+        return prev[m]
     }
 
     private fun computeUsageBoost(stat: AppUsageStat?, nowMs: Long): Int {

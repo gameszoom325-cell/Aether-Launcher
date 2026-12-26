@@ -1,6 +1,9 @@
 package app.aether.core.data
 
 import app.aether.core.datastore.AetherPreferencesDataSource
+import app.aether.core.model.AccentPalette
+import app.aether.core.model.AppFontFamily
+import app.aether.core.model.FontApplyScope
 import app.aether.core.model.IconMaskShape
 import app.aether.core.model.IconPackMode
 import app.aether.core.model.LauncherPreferences
@@ -8,13 +11,11 @@ import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
 import app.aether.core.model.WallpaperScaleMode
 import app.aether.core.model.WallpaperScrimTone
+import app.aether.core.model.WallpaperTarget
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/**
- * Central repository mediating typed DataStore preferences.
- */
 @Singleton
 class PreferencesRepository @Inject constructor(
     private val dataSource: AetherPreferencesDataSource,
@@ -27,31 +28,92 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setSurfaceTheme(theme: SurfaceTheme) = dataSource.setSurfaceTheme(theme)
 
+    suspend fun setAccentPalette(palette: AccentPalette) = dataSource.setAccentPalette(palette)
+
     suspend fun setIconPackMode(mode: IconPackMode) = dataSource.setIconPackMode(mode)
 
     suspend fun setIconMaskShape(shape: IconMaskShape) = dataSource.setIconMaskShape(shape)
 
+    suspend fun setIconLabelScale(scale: Float) = dataSource.setIconLabelScale(scale)
+
+    suspend fun setFontFamily(fontFamily: AppFontFamily) = dataSource.setFontFamily(fontFamily)
+
+    suspend fun setFontApplyScope(scope: FontApplyScope) = dataSource.setFontApplyScope(scope)
+
+    suspend fun setFontWeight(weight: app.aether.core.model.AppFontWeight) = dataSource.setFontWeight(weight)
+
+    suspend fun setCustomFont(path: String?, name: String?, version: Long, managedId: String? = null) =
+        dataSource.setCustomFont(path, name, version, managedId)
+
+    suspend fun setDrawerSameAsHome(same: Boolean) = dataSource.setDrawerSameAsHome(same)
+
+    suspend fun applyWallpaperConfig(
+        target: WallpaperTarget,
+        wallpaperId: String,
+        customWallpaperPath: String?,
+        customWallpaperVersion: Long,
+        scaleMode: WallpaperScaleMode,
+        zoom: Float,
+        offsetX: Float,
+        offsetY: Float,
+        scrimAlpha: Float,
+        scrimTone: WallpaperScrimTone,
+        gradientVignetteEnabled: Boolean,
+        textShadowEnabled: Boolean,
+        blurDp: Float = 0f,
+        opacity: Float = 1.0f,
+        libraryId: String? = null,
+        applyBoth: Boolean = false,
+        extractedAccentArgb: Long? = null,
+        extractedSecondaryArgb: Long? = null,
+    ) = dataSource.applyWallpaperConfig(
+        target = target,
+        wallpaperId = wallpaperId,
+        customWallpaperPath = customWallpaperPath,
+        customWallpaperVersion = customWallpaperVersion,
+        scaleMode = scaleMode,
+        zoom = zoom,
+        offsetX = offsetX,
+        offsetY = offsetY,
+        scrimAlpha = scrimAlpha,
+        scrimTone = scrimTone,
+        gradientVignetteEnabled = gradientVignetteEnabled,
+        textShadowEnabled = textShadowEnabled,
+        blurDp = blurDp,
+        opacity = opacity,
+        libraryId = libraryId,
+        applyBoth = applyBoth,
+        extractedAccentArgb = extractedAccentArgb,
+        extractedSecondaryArgb = extractedSecondaryArgb,
+    )
+
     suspend fun setWallpaper(wallpaperId: String) = dataSource.setWallpaper(wallpaperId)
 
-    suspend fun setCustomWallpaper(path: String?, version: Long) =
-        dataSource.setCustomWallpaper(path, version)
+    suspend fun setCustomWallpaper(
+        path: String?,
+        version: Long,
+        target: WallpaperTarget = WallpaperTarget.HOME,
+    ) = dataSource.setCustomWallpaper(path, version, target)
 
-    suspend fun setWallpaperScaleMode(mode: WallpaperScaleMode) =
-        dataSource.setWallpaperScaleMode(mode)
+    suspend fun setWallpaperAppearance(
+        target: WallpaperTarget,
+        blurDp: Float,
+        scrimAlpha: Float,
+        opacity: Float,
+        scrimTone: WallpaperScrimTone,
+    ) = dataSource.setWallpaperAppearance(target, blurDp, scrimAlpha, opacity, scrimTone)
 
-    suspend fun setWallpaperTransform(zoom: Float, offsetX: Float, offsetY: Float) =
-        dataSource.setWallpaperTransform(zoom, offsetX, offsetY)
+    suspend fun setUseWallpaperAccent(enabled: Boolean) = dataSource.setUseWallpaperAccent(enabled)
 
-    suspend fun setWallpaperZoom(zoom: Float) = dataSource.setWallpaperZoom(zoom)
+    suspend fun setExtractedWallpaperColors(accentArgb: Long?, secondaryArgb: Long?) =
+        dataSource.setExtractedWallpaperColors(accentArgb, secondaryArgb)
 
-    suspend fun setWallpaperOffset(offsetX: Float, offsetY: Float) =
-        dataSource.setWallpaperOffset(offsetX, offsetY)
+    suspend fun removeRecentWallpaperId(id: String) = dataSource.removeRecentWallpaperId(id)
 
-    suspend fun resetWallpaperFraming() = dataSource.resetWallpaperFraming()
+    suspend fun resetWallpaperFraming(target: WallpaperTarget = WallpaperTarget.HOME) =
+        dataSource.resetWallpaperFraming(target)
 
     suspend fun setScrimAlpha(alpha: Float) = dataSource.setScrimAlpha(alpha)
-
-    suspend fun setScrimTone(tone: WallpaperScrimTone) = dataSource.setScrimTone(tone)
 
     suspend fun setGradientVignetteEnabled(enabled: Boolean) =
         dataSource.setGradientVignetteEnabled(enabled)
@@ -93,6 +155,43 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setOnboardingCompleted(completed: Boolean) =
         dataSource.setOnboardingCompleted(completed)
+
+    suspend fun setHomeClockStyle(style: app.aether.core.model.HomeClockStyle) =
+        dataSource.setHomeClockStyle(style)
+
+    suspend fun setHomeLayoutMode(mode: app.aether.core.model.HomeLayoutMode) =
+        dataSource.setHomeLayoutMode(mode)
+
+    suspend fun setHomeGridColumns(columns: Int) = dataSource.setHomeGridColumns(columns)
+
+    suspend fun setHomeIconSizeDp(sizeDp: Int) = dataSource.setHomeIconSizeDp(sizeDp)
+
+    suspend fun setHomeRowSpacingDp(spacingDp: Int) = dataSource.setHomeRowSpacingDp(spacingDp)
+
+    suspend fun setHomeShowLabels(show: Boolean) = dataSource.setHomeShowLabels(show)
+
+    suspend fun setDrawerLayoutMode(mode: app.aether.core.model.DrawerLayoutMode) =
+        dataSource.setDrawerLayoutMode(mode)
+
+    suspend fun setDrawerGridColumns(columns: Int) = dataSource.setDrawerGridColumns(columns)
+
+    suspend fun setDrawerIconSizeDp(sizeDp: Int) = dataSource.setDrawerIconSizeDp(sizeDp)
+
+    suspend fun setDrawerSortMode(mode: app.aether.core.model.DrawerSortMode) =
+        dataSource.setDrawerSortMode(mode)
+
+    suspend fun setDrawerShowLabels(show: Boolean) = dataSource.setDrawerShowLabels(show)
+
+    suspend fun setDrawerShowRecentSection(show: Boolean) = dataSource.setDrawerShowRecentSection(show)
+
+    suspend fun setDrawerShowFavoritesSection(show: Boolean) = dataSource.setDrawerShowFavoritesSection(show)
+
+    suspend fun setFolderStyle(style: app.aether.core.model.FolderStyle) =
+        dataSource.setFolderStyle(style)
+
+    suspend fun recordSearchQuery(query: String) = dataSource.recordSearchQuery(query)
+
+    suspend fun clearSearchHistory() = dataSource.clearSearchHistory()
 
     suspend fun replaceAll(prefs: LauncherPreferences) = dataSource.replaceAll(prefs)
 }

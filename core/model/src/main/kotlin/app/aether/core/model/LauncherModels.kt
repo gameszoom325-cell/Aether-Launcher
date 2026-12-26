@@ -37,11 +37,18 @@ data class FolderInfo(
 )
 
 /**
- * Theme polarity and surface tokens matching the Stitch design system.
+ * Theme polarity and surface tokens.
  */
 enum class ThemePolarity { DARK, LIGHT, SYSTEM }
 
 enum class SurfaceTheme { OBSIDIAN_NEUTRAL, SWISS_PAPER }
+
+enum class AccentPalette(val displayName: String, val hexLabel: String) {
+    AURORA_BLUE("Aurora Blue", "#4F9EFF"),
+    CYBER_CYAN("Cyber Cyan", "#22D3EE"),
+    ELECTRIC_VIOLET("Electric Violet", "#8B5CF6"),
+    SOFT_LAVENDER("Soft Lavender", "#C4B5FD"),
+}
 
 enum class IconMaskShape { SQUIRCLE, CIRCLE, SHARP }
 
@@ -70,13 +77,289 @@ enum class WallpaperScaleMode { CROP, FIT, FILL_WIDTH }
 
 enum class WallpaperScrimTone { AUTO, DARK, LIGHT }
 
+enum class WallpaperTarget { HOME, DRAWER }
+
+enum class WallpaperApplyTarget(val label: String) {
+    HOME("Home"),
+    DRAWER("Drawer"),
+    BOTH("Both"),
+}
+
+@Serializable
+data class WallpaperLibraryItem(
+    val id: String,
+    val displayName: String,
+    val filePath: String,
+    val thumbnailPath: String,
+    val formatLabel: String = "JPEG",
+    val widthPx: Int = 0,
+    val heightPx: Int = 0,
+    val sizeBytes: Long = 0L,
+    val accentColorArgb: Long? = null,
+    val secondaryColorArgb: Long? = null,
+    val addedAtMs: Long = 0L,
+    val lastAppliedAtMs: Long = 0L,
+)
+
+enum class FontCategory(val label: String) {
+    ALL("All"),
+    MINIMAL("Minimal"),
+    MODERN("Modern"),
+    ROUNDED("Rounded"),
+    ELEGANT("Elegant"),
+    FUTURISTIC("Futuristic"),
+    GEOMETRIC("Geometric"),
+    BOLD("Bold"),
+    SANS("Sans Serif"),
+    MONO("Mono"),
+    SERIF("Serif"),
+    CUSTOM("Custom"),
+}
+
+enum class AppFontWeight(val label: String, val weightValue: Int) {
+    REGULAR("Regular", 400),
+    MEDIUM("Medium", 500),
+    SEMIBOLD("SemiBold", 600),
+    BOLD("Bold", 700),
+}
+
+enum class ManagedFontSource {
+    DOWNLOADED,
+    IMPORTED,
+}
+
+@Serializable
+data class ManagedFontRecord(
+    val id: String,
+    val displayName: String,
+    val category: String,
+    val source: ManagedFontSource,
+    val sourceLabel: String,
+    val filePath: String,
+    val sizeBytes: Long,
+    val isVariable: Boolean = false,
+    val addedAtMs: Long = 0L,
+)
+
+data class DownloadableFontSpec(
+    val id: String,
+    val displayName: String,
+    val styleHint: String,
+    val category: FontCategory,
+    val source: String,
+    val license: String,
+    val downloadUrl: String,
+    val approxSizeKb: Int,
+    val isVariable: Boolean = true,
+)
+
+/**
+ * Verified SIL OFL 1.1 fonts hosted on Google Fonts' official GitHub repository.
+ * Downloaded ONLY when explicitly requested by the user — never auto-fetched.
+ */
+object FontCatalog {
+    val downloadableFonts: List<DownloadableFontSpec> = listOf(
+        DownloadableFontSpec(
+            id = "dl_dm_sans",
+            displayName = "DM Sans",
+            styleHint = "Crisp low-contrast minimal sans",
+            category = FontCategory.MINIMAL,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/dmsans/DMSans%5Bopsz,wght%5D.ttf",
+            approxSizeKb = 190,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_inter",
+            displayName = "Inter",
+            styleHint = "Industry-standard screen UI sans",
+            category = FontCategory.SANS,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf",
+            approxSizeKb = 820,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_manrope",
+            displayName = "Manrope",
+            styleHint = "Semi-rounded modern geometric",
+            category = FontCategory.MODERN,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/manrope/Manrope%5Bwght%5D.ttf",
+            approxSizeKb = 160,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_urbanist",
+            displayName = "Urbanist",
+            styleHint = "Low-contrast modern geometric",
+            category = FontCategory.MODERN,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/urbanist/Urbanist%5Bwght%5D.ttf",
+            approxSizeKb = 130,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_nunito",
+            displayName = "Nunito",
+            styleHint = "Warm balanced rounded terminals",
+            category = FontCategory.ROUNDED,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf",
+            approxSizeKb = 280,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_quicksand",
+            displayName = "Quicksand",
+            styleHint = "Friendly rounded display sans",
+            category = FontCategory.ROUNDED,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/quicksand/Quicksand%5Bwght%5D.ttf",
+            approxSizeKb = 120,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_comfortaa",
+            displayName = "Comfortaa",
+            styleHint = "Sculpted geometric rounded",
+            category = FontCategory.ROUNDED,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/comfortaa/Comfortaa%5Bwght%5D.ttf",
+            approxSizeKb = 160,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_playfair",
+            displayName = "Playfair Display",
+            styleHint = "High-contrast editorial serif",
+            category = FontCategory.ELEGANT,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf",
+            approxSizeKb = 310,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_cormorant",
+            displayName = "Cormorant Garamond",
+            styleHint = "Delicate classic display serif",
+            category = FontCategory.ELEGANT,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf",
+            approxSizeKb = 460,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_orbitron",
+            displayName = "Orbitron",
+            styleHint = "Geometric sci-fi display",
+            category = FontCategory.FUTURISTIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/orbitron/Orbitron%5Bwght%5D.ttf",
+            approxSizeKb = 80,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_lexend",
+            displayName = "Lexend",
+            styleHint = "Readability-tuned geometric sans",
+            category = FontCategory.GEOMETRIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/lexend/Lexend%5Bwght%5D.ttf",
+            approxSizeKb = 175,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_archivo_black",
+            displayName = "Archivo Black",
+            styleHint = "Heavy grotesque headline punch",
+            category = FontCategory.BOLD,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/archivoblack/ArchivoBlack-Regular.ttf",
+            approxSizeKb = 85,
+            isVariable = false,
+        ),
+    )
+}
+
+enum class AppFontFamily(
+    val displayName: String,
+    val styleHint: String,
+    val source: String,
+    val category: FontCategory,
+    val license: String = "SIL OFL 1.1",
+    val isVariable: Boolean = false,
+) {
+    AETHER_DEFAULT("Aether Default", "Red Hat Display · Commissioner", "Built-in", FontCategory.MINIMAL, isVariable = false),
+    PLUS_JAKARTA_SANS("Plus Jakarta Sans", "Clean modern neo-grotesk", "Google Fonts", FontCategory.MODERN, isVariable = true),
+    SATOSHI("Satoshi", "Crisp editorial Swiss sans", "Fontshare", FontCategory.MINIMAL, license = "ITF FFL", isVariable = false),
+    SYSTEM("System Sans", "Native device typography", "System", FontCategory.SANS, license = "System", isVariable = false),
+    SPACE_GROTESK("Space Grotesk", "Sharp technical geometric", "Google Fonts", FontCategory.GEOMETRIC, isVariable = true),
+    OUTFIT("Outfit", "Balanced rounded geometric", "Google Fonts", FontCategory.ROUNDED, isVariable = true),
+    SORA("Sora", "Wide futuristic clarity", "Google Fonts", FontCategory.FUTURISTIC, isVariable = true),
+    CLASH_DISPLAY("Clash Display", "Iconic expressive grotesque", "Fontshare", FontCategory.BOLD, license = "ITF FFL", isVariable = false),
+    SYNE("Syne", "Sculptural avant-garde display", "Google Fonts", FontCategory.FUTURISTIC, isVariable = true),
+    JETBRAINS_MONO("JetBrains Mono", "Precision developer mono", "Google Fonts", FontCategory.MONO, isVariable = true),
+    GRENZE_GOTISCH("Grenze Gotisch", "Modern gothic serif", "Google Fonts", FontCategory.SERIF, isVariable = false),
+    JERSEY_15("Jersey 15", "Sharp retro pixel display", "Google Fonts", FontCategory.BOLD, isVariable = false),
+    METAL_MANIA("Metal Mania", "Bold dramatic display", "Google Fonts", FontCategory.BOLD, isVariable = false),
+    PLAYWRITE_FR_TRAD_GUIDES("Playwrite FR Trad", "Guided French cursive", "Google Fonts", FontCategory.ELEGANT, isVariable = false),
+    CUSTOM("Custom Font", "Imported or downloaded typeface", "Library", FontCategory.CUSTOM, license = "User / OFL", isVariable = false),
+}
+
+enum class FontApplyScope {
+    ALL,
+    CLOCK_ONLY,
+}
+
 object WallpaperPresets {
+    const val AURORA_NEBULA = "aurora_nebula"
+    const val MIDNIGHT_IRIS = "midnight_iris"
+    const val ELECTRIC_HORIZON = "electric_horizon"
     const val OBSIDIAN_RIDGE = "obsidian_ridge"
-    const val MONOCHROME_HORIZON = "monochrome_horizon"
-    const val DEEP_VOID = "deep_void"
     const val SOLID = "solid"
     const val GALLERY = "gallery"
-    const val DEFAULT = OBSIDIAN_RIDGE
+    const val DEFAULT = AURORA_NEBULA
+}
+
+enum class HomeClockStyle(val label: String) {
+    INLINE("Inline"),
+    STACKED("Stacked"),
+    MINIMAL("Minimal"),
+}
+
+enum class HomeLayoutMode(val label: String) {
+    LIST("List"),
+    GRID("Grid"),
+}
+
+enum class DrawerLayoutMode(val label: String) {
+    LIST("List"),
+    GRID("Grid"),
+}
+
+enum class DrawerSortMode(val label: String) {
+    ALPHABETICAL("A–Z"),
+    RECENTLY_UPDATED("Recent"),
+    REVERSE_ALPHA("Z–A"),
+}
+
+enum class FolderStyle(val label: String) {
+    SQUIRCLE("Squircle"),
+    PILL("Pill"),
+    MINIMAL("Minimal"),
 }
 
 /**
@@ -86,17 +369,50 @@ object WallpaperPresets {
 data class LauncherPreferences(
     val themePolarity: ThemePolarity = ThemePolarity.DARK,
     val surfaceTheme: SurfaceTheme = SurfaceTheme.OBSIDIAN_NEUTRAL,
-    val iconPackMode: IconPackMode = IconPackMode.AETHER_MONOCHROME,
+    val accentPalette: AccentPalette = AccentPalette.AURORA_BLUE,
+    val iconPackMode: IconPackMode = IconPackMode.SYSTEM_ADAPTIVE,
     val iconMaskShape: IconMaskShape = IconMaskShape.SQUIRCLE,
+    val iconLabelScale: Float = 1.0f,
+    val fontFamily: AppFontFamily = AppFontFamily.PLUS_JAKARTA_SANS,
+    val fontApplyScope: FontApplyScope = FontApplyScope.ALL,
+    val fontWeight: AppFontWeight = AppFontWeight.MEDIUM,
+    val activeManagedFontId: String? = null,
+    val customFontPath: String? = null,
+    val customFontName: String? = null,
+    val customFontVersion: Long = 0L,
+    // Home Wallpaper
     val wallpaperId: String = WallpaperPresets.DEFAULT,
+    val activeWallpaperLibraryId: String? = null,
     val customWallpaperPath: String? = null,
     val customWallpaperVersion: Long = 0L,
     val wallpaperScaleMode: WallpaperScaleMode = WallpaperScaleMode.CROP,
     val wallpaperZoom: Float = 1.0f,
     val wallpaperOffsetX: Float = 0f,
     val wallpaperOffsetY: Float = 0f,
-    val scrimAlpha: Float = 0.65f,
+    val scrimAlpha: Float = 0.15f,
     val scrimTone: WallpaperScrimTone = WallpaperScrimTone.AUTO,
+    val wallpaperBlurDp: Float = 0f,
+    val wallpaperOpacity: Float = 1.0f,
+    // App Drawer Wallpaper (independent!)
+    val drawerSameAsHome: Boolean = true,
+    val drawerWallpaperId: String = WallpaperPresets.MIDNIGHT_IRIS,
+    val drawerActiveWallpaperLibraryId: String? = null,
+    val drawerCustomWallpaperPath: String? = null,
+    val drawerCustomWallpaperVersion: Long = 0L,
+    val drawerWallpaperScaleMode: WallpaperScaleMode = WallpaperScaleMode.CROP,
+    val drawerWallpaperZoom: Float = 1.0f,
+    val drawerWallpaperOffsetX: Float = 0f,
+    val drawerWallpaperOffsetY: Float = 0f,
+    val drawerScrimAlpha: Float = 0.42f,
+    val drawerScrimTone: WallpaperScrimTone = WallpaperScrimTone.AUTO,
+    val drawerWallpaperBlurDp: Float = 0f,
+    val drawerWallpaperOpacity: Float = 1.0f,
+    // Wallpaper Library & Auto Color Theming (Phase 5)
+    val recentWallpaperIds: List<String> = emptyList(),
+    val useWallpaperAccent: Boolean = false,
+    val extractedAccentArgb: Long? = null,
+    val extractedSecondaryArgb: Long? = null,
+    // Independent Visual Effects
     val gradientVignetteEnabled: Boolean = true,
     val textShadowEnabled: Boolean = true,
     val starParticlesEnabled: Boolean = false,
@@ -105,6 +421,23 @@ data class LauncherPreferences(
     val clockAnimationsEnabled: Boolean = true,
     val listAnimationsEnabled: Boolean = true,
     val ambientBackgroundEffectsEnabled: Boolean = true,
+    // Home & Drawer Customization (Phase 3)
+    val homeClockStyle: HomeClockStyle = HomeClockStyle.INLINE,
+    val homeLayoutMode: HomeLayoutMode = HomeLayoutMode.LIST,
+    val homeGridColumns: Int = 4,
+    val homeIconSizeDp: Int = 40,
+    val homeRowSpacingDp: Int = 2,
+    val homeShowLabels: Boolean = true,
+    val drawerLayoutMode: DrawerLayoutMode = DrawerLayoutMode.LIST,
+    val drawerGridColumns: Int = 4,
+    val drawerIconSizeDp: Int = 40,
+    val drawerSortMode: DrawerSortMode = DrawerSortMode.ALPHABETICAL,
+    val drawerShowLabels: Boolean = true,
+    val drawerShowRecentSection: Boolean = true,
+    val drawerShowFavoritesSection: Boolean = true,
+    val folderStyle: FolderStyle = FolderStyle.SQUIRCLE,
+    val recentSearchQueries: List<String> = emptyList(),
+    // Behavior
     val oneHandedMode: Boolean = true,
     val showIconsOnHome: Boolean = true,
     val reduceAnimations: Boolean = false,
@@ -116,8 +449,8 @@ data class LauncherPreferences(
 )
 
 /**
- * Optional weather snapshot contract — weather remains disabled/offline in MVP
- * so the core launcher requires zero INTERNET permission.
+ * Optional weather snapshot contract — weather remains disabled/offline
+ * with zero background network calls.
  */
 data class WeatherSnapshot(
     val locationLabel: String,

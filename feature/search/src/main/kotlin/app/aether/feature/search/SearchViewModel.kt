@@ -4,16 +4,23 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aether.core.data.AppCatalogRepository
+import app.aether.core.data.PreferencesRepository
 import app.aether.core.model.AppEntry
 import app.aether.core.model.SearchResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -25,48 +32,91 @@ data class SearchUiState(
     val appMatches: ImmutableList<SearchResult.AppMatch> = persistentListOf(),
     val settingMatches: ImmutableList<SearchResult.SettingShortcut> = persistentListOf(),
     val recentApps: ImmutableList<AppEntry> = persistentListOf(),
+    val recentQueries: ImmutableList<String> = persistentListOf(),
+)
+
+private data class IndexedSettingShortcut(
+    val shortcut: SearchResult.SettingShortcut,
+    val searchKey: String,
 )
 
 private val BUILTIN_SETTING_SHORTCUTS = listOf(
     SearchResult.SettingShortcut("settings_hub", "Settings", "Preferences & system", "settings", 400),
-    SearchResult.SettingShortcut("settings_theme", "Theme & Polarity", "Obsidian Neutral · Swiss Paper", "settings", 380),
+    SearchResult.SettingShortcut("settings_theme", "Theme & Colors", "Aurora Dark · Polar Mist", "settings", 380),
     SearchResult.SettingShortcut("settings_gestures", "Gesture Settings", "Swipe, double tap, pinch", "settings", 380),
-    SearchResult.SettingShortcut("settings_wallpaper", "Wallpaper & Effects", "Gallery, framing & visual effects", "settings", 380),
+    SearchResult.SettingShortcut("settings_wallpaper", "Wallpapers", "Separate Home & Drawer · gallery", "settings", 385),
+    SearchResult.SettingShortcut("settings_fonts", "Fonts", "Google Fonts, Fontshare & TTF/OTF", "settings", 382),
+    SearchResult.SettingShortcut("settings_icons", "Icons", "Shape, style & label size", "settings", 381),
+    SearchResult.SettingShortcut("settings_widgets", "Widgets", "Device pulse, focus timer & calendar", "widgets", 380),
     SearchResult.SettingShortcut("settings_backup", "Backup & Restore", "Local JSON snapshot", "settings", 360),
-)
+).map { IndexedSettingShortcut(it, "${it.title} ${it.subtitle}".lowercase()) }
 
+@OptIn(FlowPreview::class)
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val appCatalogRepository: AppCatalogRepository,
+    private val preferencesRepository: PreferencesRepository,
 ) : ViewModel() {
 
     private val queryFlow = MutableStateFlow("")
 
-    val uiState: StateFlow<SearchUiState> = combine(
-        queryFlow,
-        appCatalogRepository.recentApps,
+    private val recentQueriesFlow = preferencesRepository.preferences
+        .map { it.recentSearchQueries.toImmutableList() }
+        .distinctUntilChanged()
+
+    private val searchResultsFlow = combine(
+        queryFlow.debounce { if (it.isBlank()) 0L else 35L }.distinctUntilChanged(),
         appCatalogRepository.indexedCount,
-    ) { query, recent, _ ->
+    ) { query, _ ->
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
-            SearchUiState(
-                query = query,
-                recentApps = recent.toImmutableList(),
+            SearchHitBundle(
+                calcResult = null,
+                appMatches = persistentListOf(),
+                settingMatches = persistentListOf(),
             )
         } else {
             val hits = appCatalogRepository.search(trimmed, includeHidden = false, maxResults = 20)
             val calc = hits.filterIsInstance<SearchResult.QuickCalc>().firstOrNull()
             val apps = hits.filterIsInstance<SearchResult.AppMatch>()
             val qLower = trimmed.lowercase()
-            val settings = BUILTIN_SETTING_SHORTCUTS.filter {
-                it.title.lowercase().contains(qLower) || it.subtitle.lowercase().contains(qLower)
-            }
-            SearchUiState(
-                query = query,
+            val settings = BUILTIN_SETTING_SHORTCUTS
+                .filter { it.searchKey.contains(qLower) }
+                .map { it.shortcut }
+            SearchHitBundle(
                 calcResult = calc,
                 appMatches = apps.toImmutableList(),
                 settingMatches = settings.toImmutableList(),
+            )
+        }
+    }.flowOn(Dispatchers.Default)
+
+    private data class SearchHitBundle(
+        val calcResult: SearchResult.QuickCalc?,
+        val appMatches: ImmutableList<SearchResult.AppMatch>,
+        val settingMatches: ImmutableList<SearchResult.SettingShortcut>,
+    )
+
+    val uiState: StateFlow<SearchUiState> = combine(
+        queryFlow,
+        searchResultsFlow,
+        appCatalogRepository.recentApps,
+        recentQueriesFlow,
+    ) { query, hits, recent, recentQueries ->
+        if (query.isBlank()) {
+            SearchUiState(
+                query = query,
                 recentApps = recent.toImmutableList(),
+                recentQueries = recentQueries,
+            )
+        } else {
+            SearchUiState(
+                query = query,
+                calcResult = hits.calcResult,
+                appMatches = hits.appMatches,
+                settingMatches = hits.settingMatches,
+                recentApps = recent.toImmutableList(),
+                recentQueries = recentQueries,
             )
         }
     }.stateIn(
@@ -83,9 +133,17 @@ class SearchViewModel @Inject constructor(
         queryFlow.value = ""
     }
 
-    fun launchApp(app: AppEntry) {
+    fun clearSearchHistory() {
         viewModelScope.launch {
-            appCatalogRepository.launchApp(app, queryText = queryFlow.value)
+            preferencesRepository.clearSearchHistory()
+        }
+    }
+
+    fun launchApp(app: AppEntry) {
+        val q = queryFlow.value
+        viewModelScope.launch {
+            if (q.trim().length >= 2) preferencesRepository.recordSearchQuery(q)
+            appCatalogRepository.launchApp(app, queryText = q)
         }
     }
 

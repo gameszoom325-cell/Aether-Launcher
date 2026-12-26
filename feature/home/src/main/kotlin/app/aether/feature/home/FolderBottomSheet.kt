@@ -1,6 +1,5 @@
 package app.aether.feature.home
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -18,15 +17,15 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,17 +42,19 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.R as DsR
 import app.aether.core.designsystem.component.AetherAppTile
 import app.aether.core.designsystem.component.AetherBottomSheetCard
-import app.aether.core.designsystem.component.AetherCard
 import app.aether.core.designsystem.component.AetherEmptyState
 import app.aether.core.designsystem.component.AetherHairlineDivider
+import app.aether.core.designsystem.component.AetherIconTile
 import app.aether.core.designsystem.component.AetherPrimaryButton
 import app.aether.core.designsystem.component.AetherSecondaryButton
-import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.rememberLazyAppIcon
+import app.aether.core.designsystem.theme.AetherColors
 import app.aether.core.designsystem.theme.AetherShapes
 import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
@@ -62,9 +63,11 @@ import app.aether.core.model.AppEntry
 import app.aether.core.model.FolderInfo
 import kotlinx.collections.immutable.ImmutableList
 
+private val AURORA_SCRIM = Color(0xFF040814)
+
 /**
- * Bottom-anchored Folder Sheet matching Stitch `folder_view`.
- * Supports launch, swipe-down to dismiss, rename, delete, and adding/removing apps.
+ * Redesigned Aether Aurora Folder Sheet — open velvety navy surface,
+ * luminous drag pill, borderless tonal input, and lazy icon pickers.
  */
 @Composable
 fun FolderBottomSheetOverlay(
@@ -90,7 +93,7 @@ fun FolderBottomSheetOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.56f))
+            .background(AURORA_SCRIM.copy(alpha = 0.64f))
             .clickable(onClick = onDismiss)
             .safeDrawingPadding()
             .padding(horizontal = AetherSpacing.PageMargin, vertical = AetherSpacing.Md),
@@ -105,14 +108,15 @@ fun FolderBottomSheetOverlay(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
+                        .background(AetherThemeTokens.colors.accent.copy(alpha = 0.14f))
                         .clickable(role = Role.Button) { showRename = true },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(DsR.drawable.ic_aether_edit),
                         contentDescription = "Rename folder",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
+                        tint = AetherThemeTokens.colors.accent,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             },
@@ -147,7 +151,11 @@ fun FolderBottomSheetOverlay(
                         .fillMaxWidth()
                         .heightIn(max = 260.dp),
                 ) {
-                    items(items = folderApps, key = { it.key }) { app ->
+                    items(
+                        items = folderApps,
+                        key = { it.key },
+                        contentType = { "folder_tile" },
+                    ) { app ->
                         val icon = rememberLazyAppIcon(
                             appKey = app.key,
                             packageName = app.packageName,
@@ -159,7 +167,7 @@ fun FolderBottomSheetOverlay(
                         AetherAppTile(
                             label = app.displayLabel,
                             iconBitmap = icon,
-                            fallbackIconRes = DsR.drawable.ic_aether_apps,
+                            fallbackIconRes = if (icon == null) DsR.drawable.ic_aether_apps else null,
                             onClick = {
                                 onLaunchApp(app)
                                 onDismiss()
@@ -171,25 +179,36 @@ fun FolderBottomSheetOverlay(
             }
 
             Spacer(modifier = Modifier.height(AetherSpacing.Md))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(AetherSpacing.Sm))
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(AetherShapes.small)
+                    .clip(CircleShape)
                     .clickable(role = Role.Button) { showAddPicker = true }
-                    .padding(vertical = AetherSpacing.Sm),
+                    .padding(horizontal = 6.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    painter = painterResource(DsR.drawable.ic_aether_add),
-                    contentDescription = null,
-                    tint = AetherThemeTokens.colors.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(AetherThemeTokens.colors.cyan.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(DsR.drawable.ic_aether_add),
+                        contentDescription = null,
+                        tint = AetherThemeTokens.colors.cyan,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 Text(
-                    text = "Add app",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = AetherThemeTokens.colors.accent,
+                    text = "Add app to folder",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                    color = AetherThemeTokens.colors.cyan,
                 )
             }
         }
@@ -221,7 +240,7 @@ fun FolderBottomSheetOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.65f))
+                .background(AURORA_SCRIM.copy(alpha = 0.72f))
                 .clickable { showAddPicker = false }
                 .safeDrawingPadding()
                 .padding(AetherSpacing.PageMargin),
@@ -229,19 +248,58 @@ fun FolderBottomSheetOverlay(
         ) {
             AetherBottomSheetCard(
                 title = "Add to ${folder.title}",
+                subtitleMono = "${candidates.size} available",
                 onClose = { showAddPicker = false },
                 modifier = Modifier.clickable(enabled = false) {},
             ) {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(items = candidates, key = { it.key }) { app ->
-                        AetherSettingsRow(
-                            title = app.displayLabel,
-                            leadingIconRes = DsR.drawable.ic_aether_add,
-                            onClick = {
-                                onAddApp(app.key)
-                                showAddPicker = false
-                            },
+                LazyColumn(modifier = Modifier.heightIn(max = 340.dp)) {
+                    items(
+                        items = candidates,
+                        key = { it.key },
+                        contentType = { "picker_app" },
+                    ) { app ->
+                        val icon = rememberLazyAppIcon(
+                            appKey = app.key,
+                            packageName = app.packageName,
+                            activityName = app.activityName,
+                            userSerial = app.userSerial,
+                            versionCode = app.lastUpdatedMs,
+                            size = 36.dp,
                         )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(AetherShapes.medium)
+                                .clickable(role = Role.Button) {
+                                    onAddApp(app.key)
+                                    showAddPicker = false
+                                }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            AetherIconTile(
+                                size = 36.dp,
+                                shape = AetherShapes.medium,
+                                bitmap = icon,
+                                iconRes = if (icon == null) DsR.drawable.ic_aether_apps else null,
+                                iconTint = AetherThemeTokens.colors.lavender,
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = app.displayLabel,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                painter = painterResource(DsR.drawable.ic_aether_add),
+                                contentDescription = null,
+                                tint = AetherThemeTokens.colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                         AetherHairlineDivider()
                     }
                 }
@@ -265,58 +323,69 @@ fun FolderNameDialog(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(AURORA_SCRIM.copy(alpha = 0.72f))
             .clickable(onClick = onDismiss)
             .padding(AetherSpacing.Lg),
         contentAlignment = Alignment.Center,
     ) {
-        AetherCard(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.clickable(enabled = false) {},
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(enabled = false) {}
+                .padding(24.dp),
         ) {
-            Column(modifier = Modifier.padding(AetherSpacing.Lg)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(AetherSpacing.Md))
+
+            // Open borderless tonal pill input with luminous Aurora underline (zero rectangular box border)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(AetherShapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)),
+            ) {
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(28) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(AetherThemeTokens.colors.cyan),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                 )
-                Spacer(modifier = Modifier.height(AetherSpacing.Md))
-                Surface(
-                    shape = AetherShapes.medium,
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(AetherSize.Hairline, AetherThemeTokens.colors.accent),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    BasicTextField(
-                        value = text,
-                        onValueChange = { text = it.take(28) },
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(AetherThemeTokens.colors.accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = AetherSpacing.Md, vertical = 14.dp),
-                    )
-                }
-                Spacer(modifier = Modifier.height(AetherSpacing.Md))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm),
-                ) {
-                    AetherSecondaryButton(
-                        text = secondaryActionText ?: "Cancel",
-                        onClick = { onSecondaryAction?.invoke() ?: onDismiss() },
-                        modifier = Modifier.weight(1f),
-                    )
-                    AetherPrimaryButton(
-                        text = confirmText,
-                        enabled = text.isNotBlank(),
-                        onClick = { onConfirm(text.trim()) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(AetherThemeTokens.colors.accentBrush),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(AetherSpacing.Lg))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AetherSecondaryButton(
+                    text = secondaryActionText ?: "Cancel",
+                    onClick = { onSecondaryAction?.invoke() ?: onDismiss() },
+                    modifier = Modifier.weight(1f),
+                )
+                AetherPrimaryButton(
+                    text = confirmText,
+                    enabled = text.isNotBlank(),
+                    onClick = { onConfirm(text.trim()) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

@@ -1,5 +1,7 @@
 package app.aether.feature.settings
 
+import android.graphics.Bitmap
+import android.graphics.Typeface
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -9,25 +11,41 @@ import app.aether.core.data.BackupRepository
 import app.aether.core.data.GestureRepository
 import app.aether.core.data.PreferencesRepository
 import app.aether.core.domain.backup.BackupCodec
+import app.aether.core.model.AccentPalette
+import app.aether.core.model.AppFontFamily
+import app.aether.core.model.AppFontWeight
+import app.aether.core.model.DownloadableFontSpec
+import app.aether.core.model.FontApplyScope
 import app.aether.core.model.GestureActionType
 import app.aether.core.model.GestureBinding
 import app.aether.core.model.GestureTrigger
 import app.aether.core.model.IconMaskShape
 import app.aether.core.model.IconPackMode
 import app.aether.core.model.LauncherPreferences
+import app.aether.core.model.ManagedFontRecord
 import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
+import app.aether.core.model.WallpaperApplyTarget
+import app.aether.core.model.WallpaperLibraryItem
 import app.aether.core.model.WallpaperPresets
 import app.aether.core.model.WallpaperScaleMode
 import app.aether.core.model.WallpaperScrimTone
+import app.aether.core.model.WallpaperTarget
+import app.aether.core.system.fonts.CustomFontStorageManager
+import app.aether.core.system.fonts.FontLibraryManager
 import app.aether.core.system.icons.AetherIconEngine
 import app.aether.core.system.perf.DiagnosticsSnapshot
 import app.aether.core.system.perf.PerformanceMonitor
+import app.aether.core.system.wallpaper.WallpaperLibraryManager
 import app.aether.core.system.wallpaper.WallpaperStorageManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,12 +55,29 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Immutable
+data class WallpaperPreviewSession(
+    val target: WallpaperTarget,
+    val wallpaperId: String,
+    val stagedDraft: WallpaperStorageManager.StagedWallpaper? = null,
+    val stagedDisplayName: String? = null,
+    val libraryItem: WallpaperLibraryItem? = null,
+    val libraryBitmap: Bitmap? = null,
+    val isBusy: Boolean = false,
+)
+
+@Immutable
 data class SettingsUiState(
     val prefs: LauncherPreferences = LauncherPreferences(),
     val gestures: ImmutableList<GestureBinding> = persistentListOf(),
     val indexedAppCount: Int = 0,
     val backupMessage: String? = null,
     val wallpaperMessage: String? = null,
+    val fontMessage: String? = null,
+    val wallpaperPreview: WallpaperPreviewSession? = null,
+    val wallpaperLibrary: ImmutableList<WallpaperLibraryItem> = persistentListOf(),
+    val managedFonts: ImmutableList<ManagedFontRecord> = persistentListOf(),
+    val downloadingFontIds: ImmutableMap<String, Float> = persistentMapOf(),
+    val downloadErrors: ImmutableMap<String, String> = persistentMapOf(),
     val diagnostics: DiagnosticsSnapshot? = null,
     val iconCacheMb: Double = 0.0,
     val iconCacheCount: Int = 0,
@@ -55,13 +90,31 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val appCatalogRepository: AppCatalogRepository,
     private val wallpaperStorageManager: WallpaperStorageManager,
+    private val wallpaperLibraryManager: WallpaperLibraryManager,
+    private val customFontStorageManager: CustomFontStorageManager,
+    private val fontLibraryManager: FontLibraryManager,
     private val iconEngine: AetherIconEngine,
     private val performanceMonitor: PerformanceMonitor,
 ) : ViewModel() {
 
     private val backupMessageFlow = MutableStateFlow<String?>(null)
     private val wallpaperMessageFlow = MutableStateFlow<String?>(null)
+    private val fontMessageFlow = MutableStateFlow<String?>(null)
+    private val wallpaperPreviewFlow = MutableStateFlow<WallpaperPreviewSession?>(null)
     private val diagnosticsFlow = MutableStateFlow<DiagnosticsSnapshot?>(null)
+    private val downloadingFontIdsFlow = MutableStateFlow<Map<String, Float>>(emptyMap())
+    private val downloadErrorsFlow = MutableStateFlow<Map<String, String>>(emptyMap())
+
+    init {
+        viewModelScope.launch { fontLibraryManager.ensureLoaded() }
+        viewModelScope.launch { wallpaperLibraryManager.ensureLoaded() }
+    }
+
+    private val fontStateFlow = combine(
+        fontLibraryManager.records,
+        downloadingFontIdsFlow,
+        downloadErrorsFlow,
+    ) { records, progress, errors -> Triple(records, progress, errors) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         combine(
@@ -69,16 +122,30 @@ class SettingsViewModel @Inject constructor(
             gestureRepository.bindings,
             appCatalogRepository.indexedCount,
         ) { prefs, gestures, count -> Triple(prefs, gestures, count) },
-        backupMessageFlow,
-        wallpaperMessageFlow,
-        diagnosticsFlow,
-    ) { (prefs, gestures, count), msg, wallMsg, diag ->
+        combine(
+            backupMessageFlow,
+            wallpaperMessageFlow,
+            fontMessageFlow,
+        ) { backupMsg, wallMsg, fontMsg -> Triple(backupMsg, wallMsg, fontMsg) },
+        combine(
+            wallpaperPreviewFlow,
+            wallpaperLibraryManager.items,
+            diagnosticsFlow,
+        ) { preview, library, diag -> Triple(preview, library, diag) },
+        fontStateFlow,
+    ) { (prefs, gestures, count), (msg, wallMsg, fontMsg), (preview, library, diag), (fonts, dlMap, errMap) ->
         SettingsUiState(
             prefs = prefs,
             gestures = gestures.toImmutableList(),
             indexedAppCount = count,
             backupMessage = msg,
             wallpaperMessage = wallMsg,
+            fontMessage = fontMsg,
+            wallpaperPreview = preview,
+            wallpaperLibrary = library.toImmutableList(),
+            managedFonts = fonts.toImmutableList(),
+            downloadingFontIds = dlMap.toImmutableMap(),
+            downloadErrors = errMap.toImmutableMap(),
             diagnostics = diag,
             iconCacheMb = iconEngine.memoryByteSize() / (1024.0 * 1024.0),
             iconCacheCount = iconEngine.memoryCount(),
@@ -97,6 +164,28 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.setSurfaceTheme(theme) }
     }
 
+    fun setAccentPalette(palette: AccentPalette) {
+        viewModelScope.launch { preferencesRepository.setAccentPalette(palette) }
+    }
+
+    fun setUseWallpaperAccent(enabled: Boolean) {
+        viewModelScope.launch {
+            val prefs = uiState.value.prefs
+            if (enabled && prefs.extractedAccentArgb == null) {
+                val (accent, secondary) = presetAccentColors(prefs.wallpaperId)
+                preferencesRepository.setExtractedWallpaperColors(accent, secondary)
+            }
+            preferencesRepository.setUseWallpaperAccent(enabled)
+        }
+    }
+
+    fun restoreDefaultAccent() {
+        viewModelScope.launch {
+            preferencesRepository.setAccentPalette(AccentPalette.AURORA_BLUE)
+            preferencesRepository.setUseWallpaperAccent(false)
+        }
+    }
+
     fun setIconPackMode(mode: IconPackMode) {
         viewModelScope.launch { preferencesRepository.setIconPackMode(mode) }
     }
@@ -105,69 +194,421 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { preferencesRepository.setIconMaskShape(shape) }
     }
 
-    fun setWallpaper(id: String) {
+    fun setIconLabelScale(scale: Float) {
+        viewModelScope.launch { preferencesRepository.setIconLabelScale(scale) }
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 4: Fonts & Typography
+    // -------------------------------------------------------------------------
+
+    fun setFontFamily(fontFamily: AppFontFamily) {
         viewModelScope.launch {
-            preferencesRepository.setWallpaper(id)
-            wallpaperMessageFlow.value = null
+            preferencesRepository.setFontFamily(fontFamily)
+            fontMessageFlow.value = "Applied ${fontFamily.displayName}."
         }
     }
 
-    fun importWallpaperFromUri(uri: Uri) {
+    fun setFontApplyScope(scope: FontApplyScope) {
+        viewModelScope.launch { preferencesRepository.setFontApplyScope(scope) }
+    }
+
+    fun setFontWeight(weight: AppFontWeight) {
+        viewModelScope.launch { preferencesRepository.setFontWeight(weight) }
+    }
+
+    fun downloadFont(spec: DownloadableFontSpec) {
+        if (downloadingFontIdsFlow.value.containsKey(spec.id)) return
         viewModelScope.launch {
-            wallpaperMessageFlow.value = "Importing wallpaper…"
-            wallpaperStorageManager.importFromUri(uri)
-                .onSuccess { imported ->
-                    preferencesRepository.setCustomWallpaper(imported.path, imported.version)
-                    wallpaperMessageFlow.value = "Gallery wallpaper saved locally."
+            downloadErrorsFlow.value = downloadErrorsFlow.value - spec.id
+            downloadingFontIdsFlow.value = downloadingFontIdsFlow.value + (spec.id to 0.05f)
+            fontMessageFlow.value = "Downloading ${spec.displayName}…"
+
+            fontLibraryManager.downloadFont(spec) { progress ->
+                downloadingFontIdsFlow.value = downloadingFontIdsFlow.value + (spec.id to progress)
+            }.onSuccess { record ->
+                downloadingFontIdsFlow.value = downloadingFontIdsFlow.value - spec.id
+                fontMessageFlow.value = "Downloaded ${record.displayName}. Tap to preview or apply."
+            }.onFailure { err ->
+                downloadingFontIdsFlow.value = downloadingFontIdsFlow.value - spec.id
+                val reason = err.message ?: "Download failed. Check your connection."
+                downloadErrorsFlow.value = downloadErrorsFlow.value + (spec.id to reason)
+                fontMessageFlow.value = "${spec.displayName}: $reason"
+            }
+        }
+    }
+
+    fun importCustomFontFromUri(uri: Uri) {
+        viewModelScope.launch {
+            fontMessageFlow.value = "Importing font…"
+            fontLibraryManager.importFontFromUri(uri)
+                .onSuccess { record ->
+                    preferencesRepository.setCustomFont(
+                        path = record.filePath,
+                        name = record.displayName,
+                        version = record.addedAtMs,
+                        managedId = record.id,
+                    )
+                    fontMessageFlow.value = "Imported \"${record.displayName}\" and applied globally."
                 }
                 .onFailure { error ->
-                    wallpaperMessageFlow.value = error.message ?: "Could not import selected image."
+                    fontMessageFlow.value = error.message ?: "Could not import font file."
                 }
         }
     }
 
-    fun removeCustomWallpaper() {
+    fun applyManagedFont(record: ManagedFontRecord) {
         viewModelScope.launch {
-            wallpaperStorageManager.clearCustomWallpaper()
-            preferencesRepository.setCustomWallpaper(null, 0L)
-            wallpaperMessageFlow.value = "Custom wallpaper removed. Using default."
+            preferencesRepository.setCustomFont(
+                path = record.filePath,
+                name = record.displayName,
+                version = record.addedAtMs,
+                managedId = record.id,
+            )
+            fontMessageFlow.value = "Applied \"${record.displayName}\"."
         }
     }
 
-    fun resetWallpaperToDefault() {
+    fun renameManagedFont(id: String, newName: String) {
         viewModelScope.launch {
-            preferencesRepository.setWallpaper(WallpaperPresets.DEFAULT)
-            preferencesRepository.resetWallpaperFraming()
-            wallpaperMessageFlow.value = "Reset to default wallpaper."
+            fontLibraryManager.renameFont(id, newName)
+                .onSuccess { updated ->
+                    if (uiState.value.prefs.activeManagedFontId == id) {
+                        preferencesRepository.setCustomFont(
+                            path = updated.filePath,
+                            name = updated.displayName,
+                            version = System.currentTimeMillis(),
+                            managedId = updated.id,
+                        )
+                    }
+                    fontMessageFlow.value = "Renamed font to \"${updated.displayName}\"."
+                }
+                .onFailure { err ->
+                    fontMessageFlow.value = err.message ?: "Could not rename font."
+                }
         }
     }
 
-    fun setWallpaperScaleMode(mode: WallpaperScaleMode) {
-        viewModelScope.launch { preferencesRepository.setWallpaperScaleMode(mode) }
+    fun deleteManagedFont(id: String) {
+        if (uiState.value.prefs.activeManagedFontId == id) {
+            fontMessageFlow.value = "Select another font before deleting the active font."
+            return
+        }
+        viewModelScope.launch {
+            fontLibraryManager.deleteFont(id)
+                .onSuccess { fontMessageFlow.value = "Removed font from library." }
+                .onFailure { err -> fontMessageFlow.value = err.message ?: "Could not delete font." }
+        }
     }
 
-    fun setWallpaperTransform(zoom: Float, offsetX: Float, offsetY: Float) {
-        viewModelScope.launch { preferencesRepository.setWallpaperTransform(zoom, offsetX, offsetY) }
+    suspend fun loadPreviewTypeface(path: String?): Typeface? =
+        fontLibraryManager.loadTypeface(path)
+
+    fun removeCustomFont() {
+        val activeId = uiState.value.prefs.activeManagedFontId
+        viewModelScope.launch {
+            customFontStorageManager.clearCustomFont()
+            preferencesRepository.setCustomFont(null, null, 0L, null)
+            if (activeId != null) fontLibraryManager.deleteFont(activeId)
+            fontMessageFlow.value = "Custom font removed. Restored default font."
+        }
     }
 
-    fun setWallpaperZoom(zoom: Float) {
-        viewModelScope.launch { preferencesRepository.setWallpaperZoom(zoom) }
+    fun resetFontToDefault() {
+        viewModelScope.launch {
+            preferencesRepository.setFontFamily(AppFontFamily.PLUS_JAKARTA_SANS)
+            preferencesRepository.setFontApplyScope(FontApplyScope.ALL)
+            preferencesRepository.setFontWeight(AppFontWeight.MEDIUM)
+            fontMessageFlow.value = "Font reset to Plus Jakarta Sans · Medium."
+        }
     }
 
-    fun setWallpaperOffset(offsetX: Float, offsetY: Float) {
-        viewModelScope.launch { preferencesRepository.setWallpaperOffset(offsetX, offsetY) }
+    // -------------------------------------------------------------------------
+    // Phase 5: Wallpaper Gallery, Library, Appearance & Dynamic Accents
+    // -------------------------------------------------------------------------
+
+    fun setDrawerSameAsHome(same: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDrawerSameAsHome(same) }
     }
 
-    fun resetWallpaperFraming() {
-        viewModelScope.launch { preferencesRepository.resetWallpaperFraming() }
+    fun setWallpaperAppearance(
+        target: WallpaperTarget,
+        blurDp: Float,
+        scrimAlpha: Float,
+        opacity: Float,
+        scrimTone: WallpaperScrimTone,
+    ) {
+        viewModelScope.launch {
+            preferencesRepository.setWallpaperAppearance(
+                target = target,
+                blurDp = blurDp,
+                scrimAlpha = scrimAlpha,
+                opacity = opacity,
+                scrimTone = scrimTone,
+            )
+        }
     }
 
-    fun setScrimAlpha(alpha: Float) {
-        viewModelScope.launch { preferencesRepository.setScrimAlpha(alpha) }
+    fun openWallpaperPreviewForPreset(wallpaperId: String, target: WallpaperTarget = WallpaperTarget.HOME) {
+        wallpaperMessageFlow.value = null
+        wallpaperPreviewFlow.value = WallpaperPreviewSession(
+            target = target,
+            wallpaperId = wallpaperId,
+        )
     }
 
-    fun setScrimTone(tone: WallpaperScrimTone) {
-        viewModelScope.launch { preferencesRepository.setScrimTone(tone) }
+    fun openWallpaperPreviewForLibraryItem(
+        item: WallpaperLibraryItem,
+        target: WallpaperTarget = WallpaperTarget.HOME,
+    ) {
+        viewModelScope.launch {
+            wallpaperMessageFlow.value = "Opening preview…"
+            val bmp = wallpaperLibraryManager.loadFullBitmap(item.filePath)
+            if (bmp == null) {
+                wallpaperMessageFlow.value = "Saved wallpaper file could not be opened."
+                return@launch
+            }
+            wallpaperMessageFlow.value = null
+            wallpaperPreviewFlow.value = WallpaperPreviewSession(
+                target = target,
+                wallpaperId = WallpaperPresets.GALLERY,
+                libraryItem = item,
+                libraryBitmap = bmp,
+            )
+        }
+    }
+
+    fun stageGalleryWallpaperForPreview(uri: Uri, target: WallpaperTarget = WallpaperTarget.HOME) {
+        viewModelScope.launch {
+            wallpaperMessageFlow.value = "Opening preview…"
+            val previous = wallpaperPreviewFlow.value?.stagedDraft
+            if (previous != null) wallpaperStorageManager.discardDraft(previous)
+
+            val nameHint = wallpaperLibraryManager.queryDisplayNameForUri(uri)
+            wallpaperStorageManager.stageDraftFromUri(uri)
+                .onSuccess { draft ->
+                    wallpaperMessageFlow.value = null
+                    wallpaperPreviewFlow.value = WallpaperPreviewSession(
+                        target = target,
+                        wallpaperId = WallpaperPresets.GALLERY,
+                        stagedDraft = draft,
+                        stagedDisplayName = nameHint,
+                    )
+                }
+                .onFailure { error ->
+                    wallpaperMessageFlow.value = error.message
+                        ?: "Could not load selected image. Try JPG, PNG, JPEG, or WebP."
+                }
+        }
+    }
+
+    fun applyWallpaperPreview(
+        applyTarget: WallpaperApplyTarget,
+        scaleMode: WallpaperScaleMode,
+        zoom: Float,
+        offsetX: Float,
+        offsetY: Float,
+        scrimAlpha: Float,
+        scrimTone: WallpaperScrimTone,
+        blurDp: Float,
+        opacity: Float,
+        gradientVignetteEnabled: Boolean,
+        textShadowEnabled: Boolean,
+    ) {
+        val session = wallpaperPreviewFlow.value ?: return
+        if (session.isBusy) return
+        viewModelScope.launch {
+            wallpaperPreviewFlow.value = session.copy(isBusy = true)
+            val applyBoth = applyTarget == WallpaperApplyTarget.BOTH
+            val effectiveTarget = when (applyTarget) {
+                WallpaperApplyTarget.HOME -> WallpaperTarget.HOME
+                WallpaperApplyTarget.DRAWER -> WallpaperTarget.DRAWER
+                WallpaperApplyTarget.BOTH -> WallpaperTarget.HOME
+            }
+            val targetName = when (applyTarget) {
+                WallpaperApplyTarget.HOME -> "Home"
+                WallpaperApplyTarget.DRAWER -> "App Drawer"
+                WallpaperApplyTarget.BOTH -> "Home & App Drawer"
+            }
+
+            when {
+                session.stagedDraft != null -> {
+                    wallpaperLibraryManager.saveStagedDraftToLibrary(
+                        draft = session.stagedDraft,
+                        displayNameHint = session.stagedDisplayName,
+                    ).onSuccess { item ->
+                        preferencesRepository.applyWallpaperConfig(
+                            target = effectiveTarget,
+                            wallpaperId = WallpaperPresets.GALLERY,
+                            customWallpaperPath = item.filePath,
+                            customWallpaperVersion = item.addedAtMs,
+                            scaleMode = scaleMode,
+                            zoom = zoom,
+                            offsetX = offsetX,
+                            offsetY = offsetY,
+                            scrimAlpha = scrimAlpha,
+                            scrimTone = scrimTone,
+                            gradientVignetteEnabled = gradientVignetteEnabled,
+                            textShadowEnabled = textShadowEnabled,
+                            blurDp = blurDp,
+                            opacity = opacity,
+                            libraryId = item.id,
+                            applyBoth = applyBoth,
+                            extractedAccentArgb = item.accentColorArgb,
+                            extractedSecondaryArgb = item.secondaryColorArgb,
+                        )
+                        wallpaperPreviewFlow.value = null
+                        wallpaperMessageFlow.value = "$targetName ${item.formatLabel} wallpaper saved to My Wallpapers."
+                    }.onFailure { error ->
+                        wallpaperPreviewFlow.value = session.copy(isBusy = false)
+                        wallpaperMessageFlow.value = error.message ?: "Failed to save wallpaper."
+                    }
+                }
+                session.libraryItem != null -> {
+                    val item = wallpaperLibraryManager.markApplied(session.libraryItem.id) ?: session.libraryItem
+                    preferencesRepository.applyWallpaperConfig(
+                        target = effectiveTarget,
+                        wallpaperId = WallpaperPresets.GALLERY,
+                        customWallpaperPath = item.filePath,
+                        customWallpaperVersion = item.lastAppliedAtMs.coerceAtLeast(item.addedAtMs),
+                        scaleMode = scaleMode,
+                        zoom = zoom,
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        scrimAlpha = scrimAlpha,
+                        scrimTone = scrimTone,
+                        gradientVignetteEnabled = gradientVignetteEnabled,
+                        textShadowEnabled = textShadowEnabled,
+                        blurDp = blurDp,
+                        opacity = opacity,
+                        libraryId = item.id,
+                        applyBoth = applyBoth,
+                        extractedAccentArgb = item.accentColorArgb,
+                        extractedSecondaryArgb = item.secondaryColorArgb,
+                    )
+                    wallpaperPreviewFlow.value = null
+                    wallpaperMessageFlow.value = "Applied \"${item.displayName}\" to $targetName."
+                }
+                else -> {
+                    val currentPrefs = uiState.value.prefs
+                    val isGalleryPreset = session.wallpaperId == WallpaperPresets.GALLERY
+                    val existingPath = if (isGalleryPreset) {
+                        if (effectiveTarget == WallpaperTarget.HOME) currentPrefs.customWallpaperPath
+                        else currentPrefs.drawerCustomWallpaperPath
+                    } else null
+                    val existingVer = if (isGalleryPreset) {
+                        if (effectiveTarget == WallpaperTarget.HOME) currentPrefs.customWallpaperVersion
+                        else currentPrefs.drawerCustomWallpaperVersion
+                    } else 0L
+                    val existingLibId = if (isGalleryPreset) {
+                        if (effectiveTarget == WallpaperTarget.HOME) currentPrefs.activeWallpaperLibraryId
+                        else currentPrefs.drawerActiveWallpaperLibraryId
+                    } else null
+                    val (accent, secondary) = if (isGalleryPreset) {
+                        currentPrefs.extractedAccentArgb to currentPrefs.extractedSecondaryArgb
+                    } else {
+                        presetAccentColors(session.wallpaperId)
+                    }
+
+                    preferencesRepository.applyWallpaperConfig(
+                        target = effectiveTarget,
+                        wallpaperId = session.wallpaperId,
+                        customWallpaperPath = existingPath,
+                        customWallpaperVersion = existingVer,
+                        scaleMode = scaleMode,
+                        zoom = zoom,
+                        offsetX = offsetX,
+                        offsetY = offsetY,
+                        scrimAlpha = scrimAlpha,
+                        scrimTone = scrimTone,
+                        gradientVignetteEnabled = gradientVignetteEnabled,
+                        textShadowEnabled = textShadowEnabled,
+                        blurDp = blurDp,
+                        opacity = opacity,
+                        libraryId = existingLibId,
+                        applyBoth = applyBoth,
+                        extractedAccentArgb = accent,
+                        extractedSecondaryArgb = secondary,
+                    )
+                    wallpaperPreviewFlow.value = null
+                    wallpaperMessageFlow.value = "$targetName wallpaper updated."
+                }
+            }
+        }
+    }
+
+    fun cancelWallpaperPreview() {
+        val session = wallpaperPreviewFlow.value ?: return
+        wallpaperPreviewFlow.value = null
+        viewModelScope.launch { wallpaperStorageManager.discardDraft(session.stagedDraft) }
+    }
+
+    fun deleteLibraryWallpaper(item: WallpaperLibraryItem) {
+        viewModelScope.launch {
+            val prefs = uiState.value.prefs
+            wallpaperLibraryManager.deleteWallpaper(item.id)
+                .onSuccess {
+                    preferencesRepository.removeRecentWallpaperId(item.id)
+                    if (prefs.activeWallpaperLibraryId == item.id || prefs.customWallpaperPath == item.filePath) {
+                        preferencesRepository.setCustomWallpaper(null, 0L, WallpaperTarget.HOME)
+                        val (accent, secondary) = presetAccentColors(WallpaperPresets.DEFAULT)
+                        preferencesRepository.setExtractedWallpaperColors(accent, secondary)
+                    }
+                    if (prefs.drawerActiveWallpaperLibraryId == item.id || prefs.drawerCustomWallpaperPath == item.filePath) {
+                        preferencesRepository.setCustomWallpaper(null, 0L, WallpaperTarget.DRAWER)
+                    }
+                    wallpaperMessageFlow.value = "Deleted \"${item.displayName}\"."
+                }
+                .onFailure { err ->
+                    wallpaperMessageFlow.value = err.message ?: "Could not delete wallpaper."
+                }
+        }
+    }
+
+    suspend fun loadWallpaperThumbnail(item: WallpaperLibraryItem): Bitmap? =
+        wallpaperLibraryManager.loadThumbnail(item)
+
+    fun removeCustomWallpaper(target: WallpaperTarget = WallpaperTarget.HOME) {
+        viewModelScope.launch {
+            val prefs = uiState.value.prefs
+            val activeLibId = if (target == WallpaperTarget.HOME) prefs.activeWallpaperLibraryId
+            else prefs.drawerActiveWallpaperLibraryId
+            val slot = if (target == WallpaperTarget.HOME) WallpaperStorageManager.SLOT_HOME
+            else WallpaperStorageManager.SLOT_DRAWER
+            wallpaperStorageManager.clearCustomWallpaper(slot)
+            preferencesRepository.setCustomWallpaper(null, 0L, target)
+            if (activeLibId != null) {
+                wallpaperLibraryManager.deleteWallpaper(activeLibId)
+                preferencesRepository.removeRecentWallpaperId(activeLibId)
+            }
+            wallpaperMessageFlow.value = if (target == WallpaperTarget.HOME) {
+                "Home custom wallpaper removed."
+            } else {
+                "App Drawer custom wallpaper removed."
+            }
+        }
+    }
+
+    fun resetWallpaperToDefault(target: WallpaperTarget = WallpaperTarget.HOME) {
+        viewModelScope.launch {
+            if (target == WallpaperTarget.HOME) {
+                preferencesRepository.setWallpaper(WallpaperPresets.DEFAULT)
+                val (accent, secondary) = presetAccentColors(WallpaperPresets.DEFAULT)
+                preferencesRepository.setExtractedWallpaperColors(accent, secondary)
+            } else {
+                preferencesRepository.setDrawerSameAsHome(true)
+            }
+            preferencesRepository.resetWallpaperFraming(target)
+            wallpaperMessageFlow.value = "Reset to default Aurora wallpaper."
+        }
+    }
+
+    private fun presetAccentColors(wallpaperId: String): Pair<Long, Long> = when (wallpaperId) {
+        WallpaperPresets.MIDNIGHT_IRIS -> 0xFFA78BFAL to 0xFF818CF8L
+        WallpaperPresets.ELECTRIC_HORIZON -> 0xFF22D3EEL to 0xFF3B82F6L
+        WallpaperPresets.OBSIDIAN_RIDGE -> 0xFF60A5FAL to 0xFFA78BFAL
+        WallpaperPresets.SOLID -> 0xFF4F9EFFL to 0xFF22D3EEL
+        else -> 0xFF4F9EFFL to 0xFF8B5CF6L
     }
 
     fun setGradientVignetteEnabled(enabled: Boolean) {
@@ -258,19 +699,85 @@ class SettingsViewModel @Inject constructor(
 
     fun resetLauncherToDefaults() {
         viewModelScope.launch {
-            wallpaperStorageManager.clearCustomWallpaper()
+            wallpaperStorageManager.clearCustomWallpaper(null)
+            wallpaperLibraryManager.clearAll()
+            customFontStorageManager.clearCustomFont()
             backupRepository.resetToDefaults()
             appCatalogRepository.seedInitialFavoritesIfNeeded()
             backupMessageFlow.value = "Launcher reset to defaults."
         }
     }
 
+    fun setHomeClockStyle(style: app.aether.core.model.HomeClockStyle) {
+        viewModelScope.launch { preferencesRepository.setHomeClockStyle(style) }
+    }
+
+    fun setHomeLayoutMode(mode: app.aether.core.model.HomeLayoutMode) {
+        viewModelScope.launch { preferencesRepository.setHomeLayoutMode(mode) }
+    }
+
+    fun setHomeGridColumns(columns: Int) {
+        viewModelScope.launch { preferencesRepository.setHomeGridColumns(columns) }
+    }
+
+    fun setHomeIconSizeDp(sizeDp: Int) {
+        viewModelScope.launch { preferencesRepository.setHomeIconSizeDp(sizeDp) }
+    }
+
+    fun setHomeRowSpacingDp(spacingDp: Int) {
+        viewModelScope.launch { preferencesRepository.setHomeRowSpacingDp(spacingDp) }
+    }
+
+    fun setHomeShowLabels(show: Boolean) {
+        viewModelScope.launch { preferencesRepository.setHomeShowLabels(show) }
+    }
+
+    fun setDrawerLayoutMode(mode: app.aether.core.model.DrawerLayoutMode) {
+        viewModelScope.launch { preferencesRepository.setDrawerLayoutMode(mode) }
+    }
+
+    fun setDrawerGridColumns(columns: Int) {
+        viewModelScope.launch { preferencesRepository.setDrawerGridColumns(columns) }
+    }
+
+    fun setDrawerIconSizeDp(sizeDp: Int) {
+        viewModelScope.launch { preferencesRepository.setDrawerIconSizeDp(sizeDp) }
+    }
+
+    fun setDrawerSortMode(mode: app.aether.core.model.DrawerSortMode) {
+        viewModelScope.launch { preferencesRepository.setDrawerSortMode(mode) }
+    }
+
+    fun setDrawerShowLabels(show: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDrawerShowLabels(show) }
+    }
+
+    fun setDrawerShowRecentSection(show: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDrawerShowRecentSection(show) }
+    }
+
+    fun setDrawerShowFavoritesSection(show: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDrawerShowFavoritesSection(show) }
+    }
+
+    fun setFolderStyle(style: app.aether.core.model.FolderStyle) {
+        viewModelScope.launch { preferencesRepository.setFolderStyle(style) }
+    }
+
+    fun clearSearchHistory() {
+        viewModelScope.launch { preferencesRepository.clearSearchHistory() }
+    }
+
     fun refreshDiagnostics() {
-        diagnosticsFlow.value = performanceMonitor.snapshot()
+        viewModelScope.launch(Dispatchers.Default) {
+            diagnosticsFlow.value = performanceMonitor.snapshot()
+        }
     }
 
     fun clearIconCache() {
-        iconEngine.clearAllCaches()
-        refreshDiagnostics()
+        viewModelScope.launch(Dispatchers.IO) {
+            iconEngine.clearAllCaches()
+            diagnosticsFlow.value = performanceMonitor.snapshot()
+        }
     }
 }

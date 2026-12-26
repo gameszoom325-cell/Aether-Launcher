@@ -6,9 +6,19 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import app.aether.core.model.AccentPalette
+import app.aether.core.model.AppFontFamily
+import app.aether.core.model.AppFontWeight
+import app.aether.core.model.DrawerLayoutMode
+import app.aether.core.model.DrawerSortMode
+import app.aether.core.model.FolderStyle
+import app.aether.core.model.FontApplyScope
+import app.aether.core.model.HomeClockStyle
+import app.aether.core.model.HomeLayoutMode
 import app.aether.core.model.IconMaskShape
 import app.aether.core.model.IconPackMode
 import app.aether.core.model.LauncherPreferences
@@ -17,8 +27,10 @@ import app.aether.core.model.ThemePolarity
 import app.aether.core.model.WallpaperPresets
 import app.aether.core.model.WallpaperScaleMode
 import app.aether.core.model.WallpaperScrimTone
+import app.aether.core.model.WallpaperTarget
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -26,9 +38,6 @@ import javax.inject.Singleton
 
 private val Context.aetherDataStore: DataStore<Preferences> by preferencesDataStore(name = "aether_prefs")
 
-/**
- * Typed Preferences DataStore wrapper — zero blocking SharedPreferences calls.
- */
 @Singleton
 class AetherPreferencesDataSource @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -36,9 +45,20 @@ class AetherPreferencesDataSource @Inject constructor(
     private object Keys {
         val THEME_POLARITY = stringPreferencesKey("theme_polarity")
         val SURFACE_THEME = stringPreferencesKey("surface_theme")
+        val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
         val ICON_PACK_MODE = stringPreferencesKey("icon_pack_mode")
         val ICON_MASK_SHAPE = stringPreferencesKey("icon_mask_shape")
+        val ICON_LABEL_SCALE = floatPreferencesKey("icon_label_scale")
+        val FONT_FAMILY = stringPreferencesKey("font_family")
+        val FONT_APPLY_SCOPE = stringPreferencesKey("font_apply_scope")
+        val FONT_WEIGHT = stringPreferencesKey("font_weight")
+        val ACTIVE_MANAGED_FONT_ID = stringPreferencesKey("active_managed_font_id")
+        val CUSTOM_FONT_PATH = stringPreferencesKey("custom_font_path")
+        val CUSTOM_FONT_NAME = stringPreferencesKey("custom_font_name")
+        val CUSTOM_FONT_VERSION = longPreferencesKey("custom_font_version")
+        // Home wallpaper
         val WALLPAPER_ID = stringPreferencesKey("wallpaper_id")
+        val ACTIVE_WALLPAPER_LIBRARY_ID = stringPreferencesKey("active_wallpaper_library_id")
         val CUSTOM_WALLPAPER_PATH = stringPreferencesKey("custom_wallpaper_path")
         val CUSTOM_WALLPAPER_VERSION = longPreferencesKey("custom_wallpaper_version")
         val WALLPAPER_SCALE_MODE = stringPreferencesKey("wallpaper_scale_mode")
@@ -47,6 +67,28 @@ class AetherPreferencesDataSource @Inject constructor(
         val WALLPAPER_OFFSET_Y = floatPreferencesKey("wallpaper_offset_y")
         val SCRIM_ALPHA = floatPreferencesKey("scrim_alpha")
         val SCRIM_TONE = stringPreferencesKey("scrim_tone")
+        val WALLPAPER_BLUR_DP = floatPreferencesKey("wallpaper_blur_dp")
+        val WALLPAPER_OPACITY = floatPreferencesKey("wallpaper_opacity")
+        // Drawer wallpaper
+        val DRAWER_SAME_AS_HOME = booleanPreferencesKey("drawer_same_as_home")
+        val DRAWER_WALLPAPER_ID = stringPreferencesKey("drawer_wallpaper_id")
+        val DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID = stringPreferencesKey("drawer_active_wallpaper_library_id")
+        val DRAWER_CUSTOM_WALLPAPER_PATH = stringPreferencesKey("drawer_custom_wallpaper_path")
+        val DRAWER_CUSTOM_WALLPAPER_VERSION = longPreferencesKey("drawer_custom_wallpaper_version")
+        val DRAWER_WALLPAPER_SCALE_MODE = stringPreferencesKey("drawer_wallpaper_scale_mode")
+        val DRAWER_WALLPAPER_ZOOM = floatPreferencesKey("drawer_wallpaper_zoom")
+        val DRAWER_WALLPAPER_OFFSET_X = floatPreferencesKey("drawer_wallpaper_offset_x")
+        val DRAWER_WALLPAPER_OFFSET_Y = floatPreferencesKey("drawer_wallpaper_offset_y")
+        val DRAWER_SCRIM_ALPHA = floatPreferencesKey("drawer_scrim_alpha")
+        val DRAWER_SCRIM_TONE = stringPreferencesKey("drawer_scrim_tone")
+        val DRAWER_WALLPAPER_BLUR_DP = floatPreferencesKey("drawer_wallpaper_blur_dp")
+        val DRAWER_WALLPAPER_OPACITY = floatPreferencesKey("drawer_wallpaper_opacity")
+        // Wallpaper Library & Auto Color Theming (Phase 5)
+        val RECENT_WALLPAPER_IDS = stringPreferencesKey("recent_wallpaper_ids")
+        val USE_WALLPAPER_ACCENT = booleanPreferencesKey("use_wallpaper_accent")
+        val EXTRACTED_ACCENT_ARGB = longPreferencesKey("extracted_accent_argb")
+        val EXTRACTED_SECONDARY_ARGB = longPreferencesKey("extracted_secondary_argb")
+        // Visual effects
         val GRADIENT_VIGNETTE = booleanPreferencesKey("gradient_vignette")
         val TEXT_SHADOW = booleanPreferencesKey("text_shadow")
         val STAR_PARTICLES = booleanPreferencesKey("star_particles")
@@ -55,6 +97,23 @@ class AetherPreferencesDataSource @Inject constructor(
         val CLOCK_ANIMATIONS = booleanPreferencesKey("clock_animations")
         val LIST_ANIMATIONS = booleanPreferencesKey("list_animations")
         val AMBIENT_BG_EFFECTS = booleanPreferencesKey("ambient_bg_effects")
+        // Home & Drawer customization (Phase 3)
+        val HOME_CLOCK_STYLE = stringPreferencesKey("home_clock_style")
+        val HOME_LAYOUT_MODE = stringPreferencesKey("home_layout_mode")
+        val HOME_GRID_COLUMNS = intPreferencesKey("home_grid_columns")
+        val HOME_ICON_SIZE_DP = intPreferencesKey("home_icon_size_dp")
+        val HOME_ROW_SPACING_DP = intPreferencesKey("home_row_spacing_dp")
+        val HOME_SHOW_LABELS = booleanPreferencesKey("home_show_labels")
+        val DRAWER_LAYOUT_MODE = stringPreferencesKey("drawer_layout_mode")
+        val DRAWER_GRID_COLUMNS = intPreferencesKey("drawer_grid_columns")
+        val DRAWER_ICON_SIZE_DP = intPreferencesKey("drawer_icon_size_dp")
+        val DRAWER_SORT_MODE = stringPreferencesKey("drawer_sort_mode")
+        val DRAWER_SHOW_LABELS = booleanPreferencesKey("drawer_show_labels")
+        val DRAWER_SHOW_RECENT = booleanPreferencesKey("drawer_show_recent")
+        val DRAWER_SHOW_FAVORITES = booleanPreferencesKey("drawer_show_favorites")
+        val FOLDER_STYLE = stringPreferencesKey("folder_style")
+        val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
+        // Behavior
         val ONE_HANDED_MODE = booleanPreferencesKey("one_handed_mode")
         val SHOW_ICONS_ON_HOME = booleanPreferencesKey("show_icons_on_home")
         val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
@@ -69,17 +128,51 @@ class AetherPreferencesDataSource @Inject constructor(
         LauncherPreferences(
             themePolarity = prefs[Keys.THEME_POLARITY].toEnumOrDefault(ThemePolarity.DARK),
             surfaceTheme = prefs[Keys.SURFACE_THEME].toEnumOrDefault(SurfaceTheme.OBSIDIAN_NEUTRAL),
-            iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.AETHER_MONOCHROME),
+            accentPalette = prefs[Keys.ACCENT_PALETTE].toEnumOrDefault(AccentPalette.AURORA_BLUE),
+            iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.SYSTEM_ADAPTIVE),
             iconMaskShape = prefs[Keys.ICON_MASK_SHAPE].toEnumOrDefault(IconMaskShape.SQUIRCLE),
+            iconLabelScale = (prefs[Keys.ICON_LABEL_SCALE] ?: 1.0f).coerceIn(0.85f, 1.25f),
+            fontFamily = prefs[Keys.FONT_FAMILY].toEnumOrDefault(AppFontFamily.PLUS_JAKARTA_SANS),
+            fontApplyScope = prefs[Keys.FONT_APPLY_SCOPE].toEnumOrDefault(FontApplyScope.ALL),
+            fontWeight = prefs[Keys.FONT_WEIGHT].toEnumOrDefault(AppFontWeight.MEDIUM),
+            activeManagedFontId = prefs[Keys.ACTIVE_MANAGED_FONT_ID]?.takeIf { it.isNotBlank() },
+            customFontPath = prefs[Keys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() },
+            customFontName = prefs[Keys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() },
+            customFontVersion = prefs[Keys.CUSTOM_FONT_VERSION] ?: 0L,
             wallpaperId = prefs[Keys.WALLPAPER_ID] ?: WallpaperPresets.DEFAULT,
+            activeWallpaperLibraryId = prefs[Keys.ACTIVE_WALLPAPER_LIBRARY_ID]?.takeIf { it.isNotBlank() },
             customWallpaperPath = prefs[Keys.CUSTOM_WALLPAPER_PATH]?.takeIf { it.isNotBlank() },
             customWallpaperVersion = prefs[Keys.CUSTOM_WALLPAPER_VERSION] ?: 0L,
             wallpaperScaleMode = prefs[Keys.WALLPAPER_SCALE_MODE].toEnumOrDefault(WallpaperScaleMode.CROP),
             wallpaperZoom = (prefs[Keys.WALLPAPER_ZOOM] ?: 1.0f).coerceIn(1.0f, 3.0f),
             wallpaperOffsetX = (prefs[Keys.WALLPAPER_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
             wallpaperOffsetY = (prefs[Keys.WALLPAPER_OFFSET_Y] ?: 0f).coerceIn(-1f, 1f),
-            scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.65f).coerceIn(0f, 1f),
+            scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.15f).coerceIn(0f, 1f),
             scrimTone = prefs[Keys.SCRIM_TONE].toEnumOrDefault(WallpaperScrimTone.AUTO),
+            wallpaperBlurDp = (prefs[Keys.WALLPAPER_BLUR_DP] ?: 0f).coerceIn(0f, 24f),
+            wallpaperOpacity = (prefs[Keys.WALLPAPER_OPACITY] ?: 1.0f).coerceIn(0.25f, 1.0f),
+            drawerSameAsHome = prefs[Keys.DRAWER_SAME_AS_HOME] ?: true,
+            drawerWallpaperId = prefs[Keys.DRAWER_WALLPAPER_ID] ?: WallpaperPresets.MIDNIGHT_IRIS,
+            drawerActiveWallpaperLibraryId = prefs[Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID]?.takeIf { it.isNotBlank() },
+            drawerCustomWallpaperPath = prefs[Keys.DRAWER_CUSTOM_WALLPAPER_PATH]?.takeIf { it.isNotBlank() },
+            drawerCustomWallpaperVersion = prefs[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] ?: 0L,
+            drawerWallpaperScaleMode = prefs[Keys.DRAWER_WALLPAPER_SCALE_MODE].toEnumOrDefault(WallpaperScaleMode.CROP),
+            drawerWallpaperZoom = (prefs[Keys.DRAWER_WALLPAPER_ZOOM] ?: 1.0f).coerceIn(1.0f, 3.0f),
+            drawerWallpaperOffsetX = (prefs[Keys.DRAWER_WALLPAPER_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
+            drawerWallpaperOffsetY = (prefs[Keys.DRAWER_WALLPAPER_OFFSET_Y] ?: 0f).coerceIn(-1f, 1f),
+            drawerScrimAlpha = (prefs[Keys.DRAWER_SCRIM_ALPHA] ?: 0.42f).coerceIn(0f, 1f),
+            drawerScrimTone = prefs[Keys.DRAWER_SCRIM_TONE].toEnumOrDefault(WallpaperScrimTone.AUTO),
+            drawerWallpaperBlurDp = (prefs[Keys.DRAWER_WALLPAPER_BLUR_DP] ?: 0f).coerceIn(0f, 24f),
+            drawerWallpaperOpacity = (prefs[Keys.DRAWER_WALLPAPER_OPACITY] ?: 1.0f).coerceIn(0.25f, 1.0f),
+            recentWallpaperIds = prefs[Keys.RECENT_WALLPAPER_IDS]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.take(8)
+                .orEmpty(),
+            useWallpaperAccent = prefs[Keys.USE_WALLPAPER_ACCENT] ?: false,
+            extractedAccentArgb = prefs[Keys.EXTRACTED_ACCENT_ARGB],
+            extractedSecondaryArgb = prefs[Keys.EXTRACTED_SECONDARY_ARGB],
             gradientVignetteEnabled = prefs[Keys.GRADIENT_VIGNETTE] ?: true,
             textShadowEnabled = prefs[Keys.TEXT_SHADOW] ?: true,
             starParticlesEnabled = prefs[Keys.STAR_PARTICLES] ?: false,
@@ -88,6 +181,26 @@ class AetherPreferencesDataSource @Inject constructor(
             clockAnimationsEnabled = prefs[Keys.CLOCK_ANIMATIONS] ?: true,
             listAnimationsEnabled = prefs[Keys.LIST_ANIMATIONS] ?: true,
             ambientBackgroundEffectsEnabled = prefs[Keys.AMBIENT_BG_EFFECTS] ?: true,
+            homeClockStyle = prefs[Keys.HOME_CLOCK_STYLE].toEnumOrDefault(HomeClockStyle.INLINE),
+            homeLayoutMode = prefs[Keys.HOME_LAYOUT_MODE].toEnumOrDefault(HomeLayoutMode.LIST),
+            homeGridColumns = (prefs[Keys.HOME_GRID_COLUMNS] ?: 4).coerceIn(3, 5),
+            homeIconSizeDp = (prefs[Keys.HOME_ICON_SIZE_DP] ?: 40).coerceIn(32, 56),
+            homeRowSpacingDp = (prefs[Keys.HOME_ROW_SPACING_DP] ?: 2).coerceIn(0, 12),
+            homeShowLabels = prefs[Keys.HOME_SHOW_LABELS] ?: true,
+            drawerLayoutMode = prefs[Keys.DRAWER_LAYOUT_MODE].toEnumOrDefault(DrawerLayoutMode.LIST),
+            drawerGridColumns = (prefs[Keys.DRAWER_GRID_COLUMNS] ?: 4).coerceIn(3, 5),
+            drawerIconSizeDp = (prefs[Keys.DRAWER_ICON_SIZE_DP] ?: 40).coerceIn(32, 56),
+            drawerSortMode = prefs[Keys.DRAWER_SORT_MODE].toEnumOrDefault(DrawerSortMode.ALPHABETICAL),
+            drawerShowLabels = prefs[Keys.DRAWER_SHOW_LABELS] ?: true,
+            drawerShowRecentSection = prefs[Keys.DRAWER_SHOW_RECENT] ?: true,
+            drawerShowFavoritesSection = prefs[Keys.DRAWER_SHOW_FAVORITES] ?: true,
+            folderStyle = prefs[Keys.FOLDER_STYLE].toEnumOrDefault(FolderStyle.SQUIRCLE),
+            recentSearchQueries = prefs[Keys.RECENT_SEARCH_QUERIES]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.take(8)
+                .orEmpty(),
             oneHandedMode = prefs[Keys.ONE_HANDED_MODE] ?: true,
             showIconsOnHome = prefs[Keys.SHOW_ICONS_ON_HOME] ?: true,
             reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
@@ -109,6 +222,13 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.SURFACE_THEME] = theme.name }
     }
 
+    suspend fun setAccentPalette(palette: AccentPalette) {
+        context.aetherDataStore.edit {
+            it[Keys.ACCENT_PALETTE] = palette.name
+            it[Keys.USE_WALLPAPER_ACCENT] = false
+        }
+    }
+
     suspend fun setIconPackMode(mode: IconPackMode) {
         context.aetherDataStore.edit { it[Keys.ICON_PACK_MODE] = mode.name }
     }
@@ -117,67 +237,269 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.ICON_MASK_SHAPE] = shape.name }
     }
 
-    suspend fun setWallpaper(wallpaperId: String) {
-        context.aetherDataStore.edit { it[Keys.WALLPAPER_ID] = wallpaperId }
+    suspend fun setIconLabelScale(scale: Float) {
+        context.aetherDataStore.edit { it[Keys.ICON_LABEL_SCALE] = scale.coerceIn(0.85f, 1.25f) }
     }
 
-    suspend fun setCustomWallpaper(path: String?, version: Long) {
+    suspend fun setFontFamily(fontFamily: AppFontFamily) {
         context.aetherDataStore.edit { dst ->
-            if (path.isNullOrBlank()) {
-                dst.remove(Keys.CUSTOM_WALLPAPER_PATH)
-                dst[Keys.CUSTOM_WALLPAPER_VERSION] = 0L
-                if (dst[Keys.WALLPAPER_ID] == WallpaperPresets.GALLERY) {
-                    dst[Keys.WALLPAPER_ID] = WallpaperPresets.DEFAULT
-                }
-            } else {
-                dst[Keys.CUSTOM_WALLPAPER_PATH] = path
-                dst[Keys.CUSTOM_WALLPAPER_VERSION] = version
-                dst[Keys.WALLPAPER_ID] = WallpaperPresets.GALLERY
-                dst[Keys.WALLPAPER_ZOOM] = 1.0f
-                dst[Keys.WALLPAPER_OFFSET_X] = 0f
-                dst[Keys.WALLPAPER_OFFSET_Y] = 0f
+            dst[Keys.FONT_FAMILY] = fontFamily.name
+            if (fontFamily != AppFontFamily.CUSTOM) {
+                dst.remove(Keys.ACTIVE_MANAGED_FONT_ID)
             }
         }
     }
 
-    suspend fun setWallpaperScaleMode(mode: WallpaperScaleMode) {
-        context.aetherDataStore.edit { it[Keys.WALLPAPER_SCALE_MODE] = mode.name }
+    suspend fun setFontApplyScope(scope: FontApplyScope) {
+        context.aetherDataStore.edit { it[Keys.FONT_APPLY_SCOPE] = scope.name }
     }
 
-    suspend fun setWallpaperTransform(zoom: Float, offsetX: Float, offsetY: Float) {
+    suspend fun setFontWeight(weight: AppFontWeight) {
+        context.aetherDataStore.edit { it[Keys.FONT_WEIGHT] = weight.name }
+    }
+
+    suspend fun setCustomFont(
+        path: String?,
+        name: String?,
+        version: Long,
+        managedId: String? = null,
+    ) {
         context.aetherDataStore.edit { dst ->
-            dst[Keys.WALLPAPER_ZOOM] = zoom.coerceIn(1.0f, 3.0f)
-            dst[Keys.WALLPAPER_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
-            dst[Keys.WALLPAPER_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+            if (path.isNullOrBlank()) {
+                dst.remove(Keys.CUSTOM_FONT_PATH)
+                dst.remove(Keys.CUSTOM_FONT_NAME)
+                dst.remove(Keys.ACTIVE_MANAGED_FONT_ID)
+                dst[Keys.CUSTOM_FONT_VERSION] = 0L
+                if (dst[Keys.FONT_FAMILY] == AppFontFamily.CUSTOM.name) {
+                    dst[Keys.FONT_FAMILY] = AppFontFamily.PLUS_JAKARTA_SANS.name
+                }
+            } else {
+                dst[Keys.CUSTOM_FONT_PATH] = path
+                dst[Keys.CUSTOM_FONT_NAME] = name ?: "Custom Font"
+                dst[Keys.CUSTOM_FONT_VERSION] = version
+                if (managedId != null) dst[Keys.ACTIVE_MANAGED_FONT_ID] = managedId
+                else dst.remove(Keys.ACTIVE_MANAGED_FONT_ID)
+                dst[Keys.FONT_FAMILY] = AppFontFamily.CUSTOM.name
+            }
         }
     }
 
-    suspend fun setWallpaperZoom(zoom: Float) {
-        context.aetherDataStore.edit { it[Keys.WALLPAPER_ZOOM] = zoom.coerceIn(1.0f, 3.0f) }
+    suspend fun setDrawerSameAsHome(same: Boolean) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SAME_AS_HOME] = same }
     }
 
-    suspend fun setWallpaperOffset(offsetX: Float, offsetY: Float) {
+    suspend fun applyWallpaperConfig(
+        target: WallpaperTarget,
+        wallpaperId: String,
+        customWallpaperPath: String?,
+        customWallpaperVersion: Long,
+        scaleMode: WallpaperScaleMode,
+        zoom: Float,
+        offsetX: Float,
+        offsetY: Float,
+        scrimAlpha: Float,
+        scrimTone: WallpaperScrimTone,
+        gradientVignetteEnabled: Boolean,
+        textShadowEnabled: Boolean,
+        blurDp: Float = 0f,
+        opacity: Float = 1.0f,
+        libraryId: String? = null,
+        applyBoth: Boolean = false,
+        extractedAccentArgb: Long? = null,
+        extractedSecondaryArgb: Long? = null,
+    ) {
         context.aetherDataStore.edit { dst ->
-            dst[Keys.WALLPAPER_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
-            dst[Keys.WALLPAPER_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+            val updateHome = applyBoth || target == WallpaperTarget.HOME
+            val updateDrawer = applyBoth || target == WallpaperTarget.DRAWER
+
+            if (updateHome) {
+                dst[Keys.WALLPAPER_ID] = wallpaperId
+                if (libraryId.isNullOrBlank()) dst.remove(Keys.ACTIVE_WALLPAPER_LIBRARY_ID)
+                else dst[Keys.ACTIVE_WALLPAPER_LIBRARY_ID] = libraryId
+                if (customWallpaperPath.isNullOrBlank()) {
+                    dst.remove(Keys.CUSTOM_WALLPAPER_PATH)
+                    dst[Keys.CUSTOM_WALLPAPER_VERSION] = 0L
+                } else {
+                    dst[Keys.CUSTOM_WALLPAPER_PATH] = customWallpaperPath
+                    dst[Keys.CUSTOM_WALLPAPER_VERSION] = customWallpaperVersion
+                }
+                dst[Keys.WALLPAPER_SCALE_MODE] = scaleMode.name
+                dst[Keys.WALLPAPER_ZOOM] = zoom.coerceIn(1.0f, 3.0f)
+                dst[Keys.WALLPAPER_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
+                dst[Keys.WALLPAPER_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+                dst[Keys.SCRIM_ALPHA] = scrimAlpha.coerceIn(0f, 1f)
+                dst[Keys.SCRIM_TONE] = scrimTone.name
+                dst[Keys.WALLPAPER_BLUR_DP] = blurDp.coerceIn(0f, 24f)
+                dst[Keys.WALLPAPER_OPACITY] = opacity.coerceIn(0.25f, 1.0f)
+                if (extractedAccentArgb != null) dst[Keys.EXTRACTED_ACCENT_ARGB] = extractedAccentArgb
+                else if (libraryId == null) dst.remove(Keys.EXTRACTED_ACCENT_ARGB)
+                if (extractedSecondaryArgb != null) dst[Keys.EXTRACTED_SECONDARY_ARGB] = extractedSecondaryArgb
+                else if (libraryId == null) dst.remove(Keys.EXTRACTED_SECONDARY_ARGB)
+            }
+            if (updateDrawer) {
+                dst[Keys.DRAWER_SAME_AS_HOME] = false
+                dst[Keys.DRAWER_WALLPAPER_ID] = wallpaperId
+                if (libraryId.isNullOrBlank()) dst.remove(Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID)
+                else dst[Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID] = libraryId
+                if (customWallpaperPath.isNullOrBlank()) {
+                    dst.remove(Keys.DRAWER_CUSTOM_WALLPAPER_PATH)
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] = 0L
+                } else {
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_PATH] = customWallpaperPath
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] = customWallpaperVersion
+                }
+                dst[Keys.DRAWER_WALLPAPER_SCALE_MODE] = scaleMode.name
+                dst[Keys.DRAWER_WALLPAPER_ZOOM] = zoom.coerceIn(1.0f, 3.0f)
+                dst[Keys.DRAWER_WALLPAPER_OFFSET_X] = offsetX.coerceIn(-1f, 1f)
+                dst[Keys.DRAWER_WALLPAPER_OFFSET_Y] = offsetY.coerceIn(-1f, 1f)
+                dst[Keys.DRAWER_SCRIM_ALPHA] = if (applyBoth && target == WallpaperTarget.HOME) {
+                    (scrimAlpha + 0.25f).coerceIn(0f, 0.90f)
+                } else {
+                    scrimAlpha.coerceIn(0f, 1f)
+                }
+                dst[Keys.DRAWER_SCRIM_TONE] = scrimTone.name
+                dst[Keys.DRAWER_WALLPAPER_BLUR_DP] = blurDp.coerceIn(0f, 24f)
+                dst[Keys.DRAWER_WALLPAPER_OPACITY] = opacity.coerceIn(0.25f, 1.0f)
+            }
+
+            val recentKey = if (wallpaperId == WallpaperPresets.GALLERY && !libraryId.isNullOrBlank()) {
+                libraryId
+            } else {
+                wallpaperId
+            }
+            val currentRecents = dst[Keys.RECENT_WALLPAPER_IDS]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() && it != recentKey }
+                .orEmpty()
+            dst[Keys.RECENT_WALLPAPER_IDS] = (listOf(recentKey) + currentRecents).take(8).joinToString("\u001F")
+
+            dst[Keys.GRADIENT_VIGNETTE] = gradientVignetteEnabled
+            dst[Keys.TEXT_SHADOW] = textShadowEnabled
         }
     }
 
-    suspend fun resetWallpaperFraming() {
+    suspend fun setWallpaper(wallpaperId: String) {
         context.aetherDataStore.edit { dst ->
-            dst[Keys.WALLPAPER_SCALE_MODE] = WallpaperScaleMode.CROP.name
-            dst[Keys.WALLPAPER_ZOOM] = 1.0f
-            dst[Keys.WALLPAPER_OFFSET_X] = 0f
-            dst[Keys.WALLPAPER_OFFSET_Y] = 0f
+            dst[Keys.WALLPAPER_ID] = wallpaperId
+            if (wallpaperId != WallpaperPresets.GALLERY) {
+                dst.remove(Keys.ACTIVE_WALLPAPER_LIBRARY_ID)
+            }
+            val currentRecents = dst[Keys.RECENT_WALLPAPER_IDS]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() && it != wallpaperId }
+                .orEmpty()
+            dst[Keys.RECENT_WALLPAPER_IDS] = (listOf(wallpaperId) + currentRecents).take(8).joinToString("\u001F")
+        }
+    }
+
+    suspend fun setCustomWallpaper(path: String?, version: Long, target: WallpaperTarget = WallpaperTarget.HOME) {
+        context.aetherDataStore.edit { dst ->
+            if (target == WallpaperTarget.HOME) {
+                if (path.isNullOrBlank()) {
+                    dst.remove(Keys.CUSTOM_WALLPAPER_PATH)
+                    dst.remove(Keys.ACTIVE_WALLPAPER_LIBRARY_ID)
+                    dst[Keys.CUSTOM_WALLPAPER_VERSION] = 0L
+                    if (dst[Keys.WALLPAPER_ID] == WallpaperPresets.GALLERY) {
+                        dst[Keys.WALLPAPER_ID] = WallpaperPresets.DEFAULT
+                    }
+                } else {
+                    dst[Keys.CUSTOM_WALLPAPER_PATH] = path
+                    dst[Keys.CUSTOM_WALLPAPER_VERSION] = version
+                    dst[Keys.WALLPAPER_ID] = WallpaperPresets.GALLERY
+                }
+            } else {
+                if (path.isNullOrBlank()) {
+                    dst.remove(Keys.DRAWER_CUSTOM_WALLPAPER_PATH)
+                    dst.remove(Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID)
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] = 0L
+                    if (dst[Keys.DRAWER_WALLPAPER_ID] == WallpaperPresets.GALLERY) {
+                        dst[Keys.DRAWER_WALLPAPER_ID] = WallpaperPresets.MIDNIGHT_IRIS
+                    }
+                } else {
+                    dst[Keys.DRAWER_SAME_AS_HOME] = false
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_PATH] = path
+                    dst[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] = version
+                    dst[Keys.DRAWER_WALLPAPER_ID] = WallpaperPresets.GALLERY
+                }
+            }
+        }
+    }
+
+    suspend fun setWallpaperAppearance(
+        target: WallpaperTarget,
+        blurDp: Float,
+        scrimAlpha: Float,
+        opacity: Float,
+        scrimTone: WallpaperScrimTone,
+    ) {
+        context.aetherDataStore.edit { dst ->
+            if (target == WallpaperTarget.HOME) {
+                dst[Keys.WALLPAPER_BLUR_DP] = blurDp.coerceIn(0f, 24f)
+                dst[Keys.SCRIM_ALPHA] = scrimAlpha.coerceIn(0f, 1f)
+                dst[Keys.WALLPAPER_OPACITY] = opacity.coerceIn(0.25f, 1.0f)
+                dst[Keys.SCRIM_TONE] = scrimTone.name
+            } else {
+                dst[Keys.DRAWER_WALLPAPER_BLUR_DP] = blurDp.coerceIn(0f, 24f)
+                dst[Keys.DRAWER_SCRIM_ALPHA] = scrimAlpha.coerceIn(0f, 1f)
+                dst[Keys.DRAWER_WALLPAPER_OPACITY] = opacity.coerceIn(0.25f, 1.0f)
+                dst[Keys.DRAWER_SCRIM_TONE] = scrimTone.name
+            }
+        }
+    }
+
+    suspend fun setUseWallpaperAccent(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.USE_WALLPAPER_ACCENT] = enabled }
+    }
+
+    suspend fun setExtractedWallpaperColors(accentArgb: Long?, secondaryArgb: Long?) {
+        context.aetherDataStore.edit { dst ->
+            if (accentArgb != null) dst[Keys.EXTRACTED_ACCENT_ARGB] = accentArgb
+            else dst.remove(Keys.EXTRACTED_ACCENT_ARGB)
+            if (secondaryArgb != null) dst[Keys.EXTRACTED_SECONDARY_ARGB] = secondaryArgb
+            else dst.remove(Keys.EXTRACTED_SECONDARY_ARGB)
+        }
+    }
+
+    suspend fun removeRecentWallpaperId(id: String) {
+        context.aetherDataStore.edit { dst ->
+            val filtered = dst[Keys.RECENT_WALLPAPER_IDS]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() && it != id }
+                .orEmpty()
+            if (filtered.isEmpty()) dst.remove(Keys.RECENT_WALLPAPER_IDS)
+            else dst[Keys.RECENT_WALLPAPER_IDS] = filtered.joinToString("\u001F")
+        }
+    }
+
+    suspend fun resetWallpaperFraming(target: WallpaperTarget = WallpaperTarget.HOME) {
+        context.aetherDataStore.edit { dst ->
+            if (target == WallpaperTarget.HOME) {
+                dst[Keys.WALLPAPER_SCALE_MODE] = WallpaperScaleMode.CROP.name
+                dst[Keys.WALLPAPER_ZOOM] = 1.0f
+                dst[Keys.WALLPAPER_OFFSET_X] = 0f
+                dst[Keys.WALLPAPER_OFFSET_Y] = 0f
+                dst[Keys.SCRIM_ALPHA] = 0.15f
+                dst[Keys.SCRIM_TONE] = WallpaperScrimTone.AUTO.name
+                dst[Keys.WALLPAPER_BLUR_DP] = 0f
+                dst[Keys.WALLPAPER_OPACITY] = 1.0f
+            } else {
+                dst[Keys.DRAWER_WALLPAPER_SCALE_MODE] = WallpaperScaleMode.CROP.name
+                dst[Keys.DRAWER_WALLPAPER_ZOOM] = 1.0f
+                dst[Keys.DRAWER_WALLPAPER_OFFSET_X] = 0f
+                dst[Keys.DRAWER_WALLPAPER_OFFSET_Y] = 0f
+                dst[Keys.DRAWER_SCRIM_ALPHA] = 0.42f
+                dst[Keys.DRAWER_SCRIM_TONE] = WallpaperScrimTone.AUTO.name
+                dst[Keys.DRAWER_WALLPAPER_BLUR_DP] = 0f
+                dst[Keys.DRAWER_WALLPAPER_OPACITY] = 1.0f
+            }
         }
     }
 
     suspend fun setScrimAlpha(alpha: Float) {
         context.aetherDataStore.edit { it[Keys.SCRIM_ALPHA] = alpha.coerceIn(0f, 1f) }
-    }
-
-    suspend fun setScrimTone(tone: WallpaperScrimTone) {
-        context.aetherDataStore.edit { it[Keys.SCRIM_TONE] = tone.name }
     }
 
     suspend fun setGradientVignetteEnabled(enabled: Boolean) {
@@ -244,18 +566,110 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 
+    suspend fun setHomeClockStyle(style: HomeClockStyle) {
+        context.aetherDataStore.edit { it[Keys.HOME_CLOCK_STYLE] = style.name }
+    }
+
+    suspend fun setHomeLayoutMode(mode: HomeLayoutMode) {
+        context.aetherDataStore.edit { it[Keys.HOME_LAYOUT_MODE] = mode.name }
+    }
+
+    suspend fun setHomeGridColumns(columns: Int) {
+        context.aetherDataStore.edit { it[Keys.HOME_GRID_COLUMNS] = columns.coerceIn(3, 5) }
+    }
+
+    suspend fun setHomeIconSizeDp(sizeDp: Int) {
+        context.aetherDataStore.edit { it[Keys.HOME_ICON_SIZE_DP] = sizeDp.coerceIn(32, 56) }
+    }
+
+    suspend fun setHomeRowSpacingDp(spacingDp: Int) {
+        context.aetherDataStore.edit { it[Keys.HOME_ROW_SPACING_DP] = spacingDp.coerceIn(0, 12) }
+    }
+
+    suspend fun setHomeShowLabels(show: Boolean) {
+        context.aetherDataStore.edit { it[Keys.HOME_SHOW_LABELS] = show }
+    }
+
+    suspend fun setDrawerLayoutMode(mode: DrawerLayoutMode) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_LAYOUT_MODE] = mode.name }
+    }
+
+    suspend fun setDrawerGridColumns(columns: Int) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_GRID_COLUMNS] = columns.coerceIn(3, 5) }
+    }
+
+    suspend fun setDrawerIconSizeDp(sizeDp: Int) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_ICON_SIZE_DP] = sizeDp.coerceIn(32, 56) }
+    }
+
+    suspend fun setDrawerSortMode(mode: DrawerSortMode) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SORT_MODE] = mode.name }
+    }
+
+    suspend fun setDrawerShowLabels(show: Boolean) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SHOW_LABELS] = show }
+    }
+
+    suspend fun setDrawerShowRecentSection(show: Boolean) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SHOW_RECENT] = show }
+    }
+
+    suspend fun setDrawerShowFavoritesSection(show: Boolean) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SHOW_FAVORITES] = show }
+    }
+
+    suspend fun setFolderStyle(style: FolderStyle) {
+        context.aetherDataStore.edit { it[Keys.FOLDER_STYLE] = style.name }
+    }
+
+    suspend fun recordSearchQuery(query: String) {
+        val clean = query.trim().take(48)
+        if (clean.length < 2) return
+        context.aetherDataStore.edit { prefs ->
+            val current = prefs[Keys.RECENT_SEARCH_QUERIES]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() && !it.equals(clean, ignoreCase = true) }
+                .orEmpty()
+            val updated = (listOf(clean) + current).take(8)
+            prefs[Keys.RECENT_SEARCH_QUERIES] = updated.joinToString("\u001F")
+        }
+    }
+
+    suspend fun clearSearchHistory() {
+        context.aetherDataStore.edit { it.remove(Keys.RECENT_SEARCH_QUERIES) }
+    }
+
     suspend fun replaceAll(prefs: LauncherPreferences) {
         context.aetherDataStore.edit { dst ->
             dst[Keys.THEME_POLARITY] = prefs.themePolarity.name
             dst[Keys.SURFACE_THEME] = prefs.surfaceTheme.name
+            dst[Keys.ACCENT_PALETTE] = prefs.accentPalette.name
             dst[Keys.ICON_PACK_MODE] = prefs.iconPackMode.name
             dst[Keys.ICON_MASK_SHAPE] = prefs.iconMaskShape.name
-            dst[Keys.WALLPAPER_ID] = prefs.wallpaperId
-            if (prefs.customWallpaperPath.isNullOrBlank()) {
-                dst.remove(Keys.CUSTOM_WALLPAPER_PATH)
+            dst[Keys.ICON_LABEL_SCALE] = prefs.iconLabelScale.coerceIn(0.85f, 1.25f)
+            dst[Keys.FONT_FAMILY] = prefs.fontFamily.name
+            dst[Keys.FONT_APPLY_SCOPE] = prefs.fontApplyScope.name
+            dst[Keys.FONT_WEIGHT] = prefs.fontWeight.name
+            val managedId = prefs.activeManagedFontId
+            if (managedId.isNullOrBlank()) dst.remove(Keys.ACTIVE_MANAGED_FONT_ID)
+            else dst[Keys.ACTIVE_MANAGED_FONT_ID] = managedId
+            val customFontPath = prefs.customFontPath
+            if (customFontPath.isNullOrBlank()) {
+                dst.remove(Keys.CUSTOM_FONT_PATH)
+                dst.remove(Keys.CUSTOM_FONT_NAME)
             } else {
-                dst[Keys.CUSTOM_WALLPAPER_PATH] = prefs.customWallpaperPath!!
+                dst[Keys.CUSTOM_FONT_PATH] = customFontPath
+                dst[Keys.CUSTOM_FONT_NAME] = prefs.customFontName ?: "Custom Font"
             }
+            dst[Keys.CUSTOM_FONT_VERSION] = prefs.customFontVersion
+            dst[Keys.WALLPAPER_ID] = prefs.wallpaperId
+            val homeLibId = prefs.activeWallpaperLibraryId
+            if (homeLibId.isNullOrBlank()) dst.remove(Keys.ACTIVE_WALLPAPER_LIBRARY_ID)
+            else dst[Keys.ACTIVE_WALLPAPER_LIBRARY_ID] = homeLibId
+            val customWallpaperPath = prefs.customWallpaperPath
+            if (customWallpaperPath.isNullOrBlank()) dst.remove(Keys.CUSTOM_WALLPAPER_PATH)
+            else dst[Keys.CUSTOM_WALLPAPER_PATH] = customWallpaperPath
             dst[Keys.CUSTOM_WALLPAPER_VERSION] = prefs.customWallpaperVersion
             dst[Keys.WALLPAPER_SCALE_MODE] = prefs.wallpaperScaleMode.name
             dst[Keys.WALLPAPER_ZOOM] = prefs.wallpaperZoom.coerceIn(1.0f, 3.0f)
@@ -263,6 +677,35 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.WALLPAPER_OFFSET_Y] = prefs.wallpaperOffsetY.coerceIn(-1f, 1f)
             dst[Keys.SCRIM_ALPHA] = prefs.scrimAlpha.coerceIn(0f, 1f)
             dst[Keys.SCRIM_TONE] = prefs.scrimTone.name
+            dst[Keys.WALLPAPER_BLUR_DP] = prefs.wallpaperBlurDp.coerceIn(0f, 24f)
+            dst[Keys.WALLPAPER_OPACITY] = prefs.wallpaperOpacity.coerceIn(0.25f, 1.0f)
+            dst[Keys.DRAWER_SAME_AS_HOME] = prefs.drawerSameAsHome
+            dst[Keys.DRAWER_WALLPAPER_ID] = prefs.drawerWallpaperId
+            val drawerLibId = prefs.drawerActiveWallpaperLibraryId
+            if (drawerLibId.isNullOrBlank()) dst.remove(Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID)
+            else dst[Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID] = drawerLibId
+            val drawerCustomWallpaperPath = prefs.drawerCustomWallpaperPath
+            if (drawerCustomWallpaperPath.isNullOrBlank()) dst.remove(Keys.DRAWER_CUSTOM_WALLPAPER_PATH)
+            else dst[Keys.DRAWER_CUSTOM_WALLPAPER_PATH] = drawerCustomWallpaperPath
+            dst[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] = prefs.drawerCustomWallpaperVersion
+            dst[Keys.DRAWER_WALLPAPER_SCALE_MODE] = prefs.drawerWallpaperScaleMode.name
+            dst[Keys.DRAWER_WALLPAPER_ZOOM] = prefs.drawerWallpaperZoom.coerceIn(1.0f, 3.0f)
+            dst[Keys.DRAWER_WALLPAPER_OFFSET_X] = prefs.drawerWallpaperOffsetX.coerceIn(-1f, 1f)
+            dst[Keys.DRAWER_WALLPAPER_OFFSET_Y] = prefs.drawerWallpaperOffsetY.coerceIn(-1f, 1f)
+            dst[Keys.DRAWER_SCRIM_ALPHA] = prefs.drawerScrimAlpha.coerceIn(0f, 1f)
+            dst[Keys.DRAWER_SCRIM_TONE] = prefs.drawerScrimTone.name
+            dst[Keys.DRAWER_WALLPAPER_BLUR_DP] = prefs.drawerWallpaperBlurDp.coerceIn(0f, 24f)
+            dst[Keys.DRAWER_WALLPAPER_OPACITY] = prefs.drawerWallpaperOpacity.coerceIn(0.25f, 1.0f)
+            val recentWalls = prefs.recentWallpaperIds.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+            if (recentWalls.isEmpty()) dst.remove(Keys.RECENT_WALLPAPER_IDS)
+            else dst[Keys.RECENT_WALLPAPER_IDS] = recentWalls.joinToString("\u001F")
+            dst[Keys.USE_WALLPAPER_ACCENT] = prefs.useWallpaperAccent
+            val accentArgb = prefs.extractedAccentArgb
+            if (accentArgb != null) dst[Keys.EXTRACTED_ACCENT_ARGB] = accentArgb
+            else dst.remove(Keys.EXTRACTED_ACCENT_ARGB)
+            val secondaryArgb = prefs.extractedSecondaryArgb
+            if (secondaryArgb != null) dst[Keys.EXTRACTED_SECONDARY_ARGB] = secondaryArgb
+            else dst.remove(Keys.EXTRACTED_SECONDARY_ARGB)
             dst[Keys.GRADIENT_VIGNETTE] = prefs.gradientVignetteEnabled
             dst[Keys.TEXT_SHADOW] = prefs.textShadowEnabled
             dst[Keys.STAR_PARTICLES] = prefs.starParticlesEnabled
@@ -271,6 +714,23 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.CLOCK_ANIMATIONS] = prefs.clockAnimationsEnabled
             dst[Keys.LIST_ANIMATIONS] = prefs.listAnimationsEnabled
             dst[Keys.AMBIENT_BG_EFFECTS] = prefs.ambientBackgroundEffectsEnabled
+            dst[Keys.HOME_CLOCK_STYLE] = prefs.homeClockStyle.name
+            dst[Keys.HOME_LAYOUT_MODE] = prefs.homeLayoutMode.name
+            dst[Keys.HOME_GRID_COLUMNS] = prefs.homeGridColumns.coerceIn(3, 5)
+            dst[Keys.HOME_ICON_SIZE_DP] = prefs.homeIconSizeDp.coerceIn(32, 56)
+            dst[Keys.HOME_ROW_SPACING_DP] = prefs.homeRowSpacingDp.coerceIn(0, 12)
+            dst[Keys.HOME_SHOW_LABELS] = prefs.homeShowLabels
+            dst[Keys.DRAWER_LAYOUT_MODE] = prefs.drawerLayoutMode.name
+            dst[Keys.DRAWER_GRID_COLUMNS] = prefs.drawerGridColumns.coerceIn(3, 5)
+            dst[Keys.DRAWER_ICON_SIZE_DP] = prefs.drawerIconSizeDp.coerceIn(32, 56)
+            dst[Keys.DRAWER_SORT_MODE] = prefs.drawerSortMode.name
+            dst[Keys.DRAWER_SHOW_LABELS] = prefs.drawerShowLabels
+            dst[Keys.DRAWER_SHOW_RECENT] = prefs.drawerShowRecentSection
+            dst[Keys.DRAWER_SHOW_FAVORITES] = prefs.drawerShowFavoritesSection
+            dst[Keys.FOLDER_STYLE] = prefs.folderStyle.name
+            val queries = prefs.recentSearchQueries.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
+            if (queries.isEmpty()) dst.remove(Keys.RECENT_SEARCH_QUERIES)
+            else dst[Keys.RECENT_SEARCH_QUERIES] = queries.joinToString("\u001F")
             dst[Keys.ONE_HANDED_MODE] = prefs.oneHandedMode
             dst[Keys.SHOW_ICONS_ON_HOME] = prefs.showIconsOnHome
             dst[Keys.REDUCE_ANIMATIONS] = prefs.reduceAnimations

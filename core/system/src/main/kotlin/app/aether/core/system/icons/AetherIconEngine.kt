@@ -19,6 +19,7 @@ import app.aether.core.model.IconMaskShape
 import app.aether.core.model.IconPackMode
 import app.aether.core.system.apps.AppDiscoverySource
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,6 +27,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -47,8 +50,8 @@ interface IconPackSource {
  * - Layer 1: Bounded in-memory LRU cache (default 6 MB, keyed by [IconCacheKey.memoryKey]).
  * - Layer 2: Bounded disk PNG cache under cacheDir/icons/ (default 24 MB).
  *
- * Raw bitmaps are NEVER stored in Room. Icons are decoded lazily on demand and trimmed
- * immediately on background/memory-pressure signals.
+ * Includes in-flight request deduplication, throttled disk-cache pruning,
+ * reusable ColorMatrix/Paint instances, and zero blocking writes on cache hits.
  */
 @Singleton
 class AetherIconEngine @Inject constructor(
@@ -62,7 +65,19 @@ class AetherIconEngine @Inject constructor(
 
     private val diskCacheDir: File = File(context.cacheDir, "icons").apply { mkdirs() }
     private val diskWriteMutex = Mutex()
-    private val externalPackSources = LinkedHashMap<String, IconPackSource>()
+    private val diskWritesSinceTrim = AtomicInteger(0)
+    private val inFlight = ConcurrentHashMap<String, CompletableDeferred<Bitmap?>>()
+    private val externalPackSources = ConcurrentHashMap<String, IconPackSource>()
+
+    private val sha256Local = ThreadLocal.withInitial { MessageDigest.getInstance("SHA-256") }
+
+    private val grayscalePaint: Paint by lazy {
+        val sat = ColorMatrix().apply { setSaturation(0f) }
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            colorFilter = ColorMatrixColorFilter(sat)
+            alpha = 235
+        }
+    }
 
     /**
      * Registers an external [IconPackSource] (used starting in v1.1).
@@ -77,7 +92,7 @@ class AetherIconEngine @Inject constructor(
     fun getFromMemory(key: IconCacheKey): Bitmap? = memoryCache.get(key.memoryKey)
 
     /**
-     * Lazily resolves an icon bitmap from memory LRU -> disk cache -> OS LauncherApps render.
+     * Lazily resolves an icon bitmap from memory LRU -> in-flight -> disk cache -> OS LauncherApps render.
      */
     suspend fun loadIcon(
         key: IconCacheKey,
@@ -86,31 +101,46 @@ class AetherIconEngine @Inject constructor(
         userSerial: Long,
         densityDpi: Int = context.resources.displayMetrics.densityDpi,
     ): Bitmap? {
-        memoryCache.get(key.memoryKey)?.let { return it }
+        val memKey = key.memoryKey
+        memoryCache.get(memKey)?.let { return it }
 
-        return withContext(Dispatchers.IO) {
-            val diskFile = diskFileFor(key)
-            if (diskFile.exists() && diskFile.length() > 0L) {
-                diskFile.setLastModified(System.currentTimeMillis())
-                BitmapFactory.decodeFile(diskFile.absolutePath)?.let { decoded ->
-                    memoryCache.put(key.memoryKey, decoded)
-                    return@withContext decoded
+        val newDeferred = CompletableDeferred<Bitmap?>()
+        val existing = inFlight.putIfAbsent(memKey, newDeferred)
+        if (existing != null) {
+            return existing.await()
+        }
+
+        return try {
+            val resolved = withContext(Dispatchers.IO) {
+                val diskFile = diskFileFor(memKey)
+                if (diskFile.exists() && diskFile.length() > 0L) {
+                    BitmapFactory.decodeFile(diskFile.absolutePath)?.let { decoded ->
+                        memoryCache.put(memKey, decoded)
+                        return@withContext decoded
+                    }
+                }
+
+                withContext(Dispatchers.Default) {
+                    val drawable = resolveDrawable(key, packageName, activityName, userSerial, densityDpi)
+                        ?: return@withContext null
+                    val rendered = renderMaskedBitmap(
+                        drawable = drawable,
+                        sizePx = key.sizePx.coerceIn(24, 512),
+                        packMode = key.packMode,
+                        maskShape = key.maskShape,
+                    )
+                    memoryCache.put(memKey, rendered)
+                    persistToDisk(diskFile, rendered)
+                    rendered
                 }
             }
-
-            withContext(Dispatchers.Default) {
-                val drawable = resolveDrawable(key, packageName, activityName, userSerial, densityDpi)
-                    ?: return@withContext null
-                val rendered = renderMaskedBitmap(
-                    drawable = drawable,
-                    sizePx = key.sizePx.coerceIn(24, 512),
-                    packMode = key.packMode,
-                    maskShape = key.maskShape,
-                )
-                memoryCache.put(key.memoryKey, rendered)
-                persistToDisk(diskFile, rendered)
-                rendered
-            }
+            newDeferred.complete(resolved)
+            resolved
+        } catch (t: Throwable) {
+            newDeferred.completeExceptionally(t)
+            throw t
+        } finally {
+            inFlight.remove(memKey, newDeferred)
         }
     }
 
@@ -132,6 +162,7 @@ class AetherIconEngine @Inject constructor(
     fun clearAllCaches() {
         memoryCache.evictAll()
         diskCacheDir.listFiles()?.forEach { it.delete() }
+        diskWritesSinceTrim.set(0)
     }
 
     private fun resolveDrawable(
@@ -158,16 +189,17 @@ class AetherIconEngine @Inject constructor(
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val bounds = RectF(0f, 0f, sizePx.toFloat(), sizePx.toFloat())
+        val sizeF = sizePx.toFloat()
+        val bounds = RectF(0f, 0f, sizeF, sizeF)
         val clipPath = Path().apply {
             when (maskShape) {
                 IconMaskShape.SQUIRCLE -> {
-                    val r = sizePx * 0.27f // Matches Stitch 12dp on 44dp (~27% radius)
+                    val r = sizeF * 0.27f // Matches Stitch 12dp on 44dp (~27% radius)
                     addRoundRect(bounds, r, r, Path.Direction.CW)
                 }
                 IconMaskShape.CIRCLE -> addOval(bounds, Path.Direction.CW)
                 IconMaskShape.SHARP -> {
-                    val r = sizePx * 0.09f
+                    val r = sizeF * 0.09f
                     addRoundRect(bounds, r, r, Path.Direction.CW)
                 }
             }
@@ -186,19 +218,14 @@ class AetherIconEngine @Inject constructor(
             }
 
             if (monoDrawable != null) {
-                val inset = (sizePx * 0.08f).toInt()
+                val inset = (sizeF * 0.08f).toInt()
                 monoDrawable.mutate()
                 monoDrawable.setTint(Color.rgb(245, 245, 244))
                 monoDrawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
                 monoDrawable.draw(canvas)
             } else {
-                val inset = (sizePx * 0.14f).toInt()
-                val sat = ColorMatrix().apply { setSaturation(0f) }
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    colorFilter = ColorMatrixColorFilter(sat)
-                    alpha = 235
-                }
-                val layer = canvas.saveLayer(bounds, paint)
+                val inset = (sizeF * 0.14f).toInt()
+                val layer = canvas.saveLayer(bounds, grayscalePaint)
                 drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
                 drawable.draw(canvas)
                 canvas.restoreToCount(layer)
@@ -225,7 +252,10 @@ class AetherIconEngine @Inject constructor(
                 if (!tmp.renameTo(file)) {
                     tmp.delete()
                 }
-                trimDiskCacheIfNeeded()
+                if (diskWritesSinceTrim.incrementAndGet() >= TRIM_EVERY_N_WRITES) {
+                    diskWritesSinceTrim.set(0)
+                    trimDiskCacheIfNeeded()
+                }
             }
         }
     }
@@ -242,15 +272,23 @@ class AetherIconEngine @Inject constructor(
         }
     }
 
-    private fun diskFileFor(key: IconCacheKey): File {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(key.memoryKey.toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { "%02x".format(it) }.take(32)
-        return File(diskCacheDir, "$hex.png")
+    private fun diskFileFor(memKey: String): File {
+        val md = sha256Local.get()!!
+        md.reset()
+        val digest = md.digest(memKey.toByteArray(Charsets.UTF_8))
+        val chars = CharArray(32)
+        for (i in 0 until 16) {
+            val v = digest[i].toInt() and 0xFF
+            chars[i * 2] = HEX_CHARS[v ushr 4]
+            chars[i * 2 + 1] = HEX_CHARS[v and 0x0F]
+        }
+        return File(diskCacheDir, "${String(chars)}.png")
     }
 
     companion object {
         const val DEFAULT_MEMORY_CACHE_BYTES = 6 * 1024 * 1024 // 6 MB strict cap
         const val DEFAULT_DISK_CACHE_BYTES = 24L * 1024L * 1024L // 24 MB bounded disk cache
+        private const val TRIM_EVERY_N_WRITES = 24
+        private val HEX_CHARS = "0123456789abcdef".toCharArray()
     }
 }

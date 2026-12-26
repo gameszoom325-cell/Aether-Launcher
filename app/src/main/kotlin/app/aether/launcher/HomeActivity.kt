@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -25,10 +26,17 @@ import app.aether.core.designsystem.component.AetherIconLoader
 import app.aether.core.designsystem.component.LocalAetherIconLoader
 import app.aether.core.designsystem.effects.AetherTransitions
 import app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap
+import app.aether.core.designsystem.effects.LocalDrawerWallpaperBitmap
+import app.aether.core.designsystem.theme.AetherAccentOption
+import app.aether.core.designsystem.theme.AetherFontOption
 import app.aether.core.designsystem.theme.AetherTheme
+import app.aether.core.model.AccentPalette
+import app.aether.core.model.AppFontFamily
+import app.aether.core.model.FontApplyScope
 import app.aether.core.model.IconCacheKey
 import app.aether.core.model.LauncherPreferences
 import app.aether.core.model.ThemePolarity
+import app.aether.core.system.fonts.CustomFontStorageManager
 import app.aether.core.system.icons.AetherIconEngine
 import app.aether.core.system.wallpaper.WallpaperStorageManager
 import app.aether.feature.drawer.AppDrawerScreen
@@ -61,7 +69,8 @@ data object SettingsRoute
 
 /**
  * Single-activity HOME entry point for Aether Launcher.
- * Configured with launchMode="singleTask" and stateNotNeeded="true" per Launcher3 conventions.
+ * Provides zero-flash LRU icon peek(), independent Home & Drawer wallpapers,
+ * and live Google/Fontshare/Custom TTF+OTF fonts across all screens.
  */
 @AndroidEntryPoint
 class HomeActivity : ComponentActivity() {
@@ -75,33 +84,135 @@ class HomeActivity : ComponentActivity() {
     @Inject
     lateinit var wallpaperStorageManager: WallpaperStorageManager
 
+    @Inject
+    lateinit var wallpaperLibraryManager: app.aether.core.system.wallpaper.WallpaperLibraryManager
+
+    @Inject
+    lateinit var customFontStorageManager: CustomFontStorageManager
+
+    @Inject
+    lateinit var fontLibraryManager: app.aether.core.system.fonts.FontLibraryManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-        )
+
+        var prefsLoaded = false
+        splashScreen.setKeepOnScreenCondition { !prefsLoaded }
+
+        val metrics = resources.displayMetrics
+        val displayMaxEdge = maxOf(metrics.widthPixels, metrics.heightPixels).coerceIn(1280, WallpaperStorageManager.DEFAULT_MAX_EDGE_PX)
+        var lastDarkTheme: Boolean? = null
 
         setContent {
-            val prefs by preferencesRepository.preferences.collectAsStateWithLifecycle(
-                initialValue = LauncherPreferences(),
+            val prefsState by preferencesRepository.preferences.collectAsStateWithLifecycle(
+                initialValue = null,
             )
+            if (prefsState == null) return@setContent
+            val prefs = prefsState!!
+            prefsLoaded = true
+
             val darkTheme = when (prefs.themePolarity) {
                 ThemePolarity.DARK -> true
                 ThemePolarity.LIGHT -> false
                 ThemePolarity.SYSTEM -> isSystemInDarkTheme()
             }
+            val accentOption = remember(prefs.accentPalette) {
+                when (prefs.accentPalette) {
+                    AccentPalette.AURORA_BLUE -> AetherAccentOption.AURORA_BLUE
+                    AccentPalette.CYBER_CYAN -> AetherAccentOption.CYBER_CYAN
+                    AccentPalette.ELECTRIC_VIOLET -> AetherAccentOption.ELECTRIC_VIOLET
+                    AccentPalette.SOFT_LAVENDER -> AetherAccentOption.SOFT_LAVENDER
+                }
+            }
+            val fontOption = remember(prefs.fontFamily) {
+                when (prefs.fontFamily) {
+                    AppFontFamily.AETHER_DEFAULT -> AetherFontOption.AETHER_DEFAULT
+                    AppFontFamily.PLUS_JAKARTA_SANS -> AetherFontOption.PLUS_JAKARTA_SANS
+                    AppFontFamily.SATOSHI -> AetherFontOption.SATOSHI
+                    AppFontFamily.SYSTEM -> AetherFontOption.SYSTEM
+                    AppFontFamily.SPACE_GROTESK -> AetherFontOption.SPACE_GROTESK
+                    AppFontFamily.OUTFIT -> AetherFontOption.OUTFIT
+                    AppFontFamily.SORA -> AetherFontOption.SORA
+                    AppFontFamily.CLASH_DISPLAY -> AetherFontOption.CLASH_DISPLAY
+                    AppFontFamily.SYNE -> AetherFontOption.SYNE
+                    AppFontFamily.JETBRAINS_MONO -> AetherFontOption.JETBRAINS_MONO
+                    AppFontFamily.GRENZE_GOTISCH -> AetherFontOption.GRENZE_GOTISCH
+                    AppFontFamily.JERSEY_15 -> AetherFontOption.JERSEY_15
+                    AppFontFamily.METAL_MANIA -> AetherFontOption.METAL_MANIA
+                    AppFontFamily.PLAYWRITE_FR_TRAD_GUIDES -> AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES
+                    AppFontFamily.CUSTOM -> AetherFontOption.CUSTOM
+                }
+            }
+            val clockOnlyFont = prefs.fontApplyScope == FontApplyScope.CLOCK_ONLY
 
-            var customWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-            LaunchedEffect(prefs.customWallpaperPath, prefs.customWallpaperVersion) {
-                customWallpaperBitmap = wallpaperStorageManager.loadBitmap(
-                    path = prefs.customWallpaperPath,
-                    version = prefs.customWallpaperVersion,
-                )?.asImageBitmap()
+            var homeWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(prefs.customWallpaperPath, prefs.customWallpaperVersion, prefs.wallpaperId) {
+                homeWallpaperBitmap = if (prefs.wallpaperId == "gallery" && !prefs.customWallpaperPath.isNullOrBlank()) {
+                    val bmp = wallpaperLibraryManager.loadFullBitmap(
+                        path = prefs.customWallpaperPath,
+                        maxEdgePx = displayMaxEdge,
+                    ) ?: wallpaperStorageManager.loadBitmap(
+                        path = prefs.customWallpaperPath,
+                        version = prefs.customWallpaperVersion,
+                        slot = WallpaperStorageManager.SLOT_HOME,
+                        maxEdgePx = displayMaxEdge,
+                    )
+                    bmp?.asImageBitmap()
+                } else {
+                    null
+                }
+            }
+
+            var drawerWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(
+                prefs.drawerSameAsHome,
+                prefs.drawerWallpaperId,
+                prefs.drawerCustomWallpaperPath,
+                prefs.drawerCustomWallpaperVersion,
+            ) {
+                drawerWallpaperBitmap = if (
+                    !prefs.drawerSameAsHome &&
+                    prefs.drawerWallpaperId == "gallery" &&
+                    !prefs.drawerCustomWallpaperPath.isNullOrBlank()
+                ) {
+                    val bmp = wallpaperLibraryManager.loadFullBitmap(
+                        path = prefs.drawerCustomWallpaperPath,
+                        maxEdgePx = displayMaxEdge,
+                    ) ?: wallpaperStorageManager.loadBitmap(
+                        path = prefs.drawerCustomWallpaperPath,
+                        version = prefs.drawerCustomWallpaperVersion,
+                        slot = WallpaperStorageManager.SLOT_DRAWER,
+                        maxEdgePx = displayMaxEdge,
+                    )
+                    bmp?.asImageBitmap()
+                } else {
+                    null
+                }
+            }
+
+            val fontWeight = remember(prefs.fontWeight) {
+                when (prefs.fontWeight) {
+                    app.aether.core.model.AppFontWeight.REGULAR -> androidx.compose.ui.text.font.FontWeight.Normal
+                    app.aether.core.model.AppFontWeight.MEDIUM -> androidx.compose.ui.text.font.FontWeight.Medium
+                    app.aether.core.model.AppFontWeight.SEMIBOLD -> androidx.compose.ui.text.font.FontWeight.SemiBold
+                    app.aether.core.model.AppFontWeight.BOLD -> androidx.compose.ui.text.font.FontWeight.Bold
+                }
+            }
+
+            var customFontFamily by remember { mutableStateOf<FontFamily?>(null) }
+            LaunchedEffect(prefs.customFontPath, prefs.customFontVersion) {
+                val tf = fontLibraryManager.loadTypeface(prefs.customFontPath)
+                    ?: customFontStorageManager.loadTypeface(
+                        path = prefs.customFontPath,
+                        version = prefs.customFontVersion,
+                    )
+                customFontFamily = tf?.let { FontFamily(it) }
             }
 
             LaunchedEffect(darkTheme) {
+                if (lastDarkTheme == darkTheme) return@LaunchedEffect
+                lastDarkTheme = darkTheme
                 val style = if (darkTheme) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 } else {
@@ -111,8 +222,29 @@ class HomeActivity : ComponentActivity() {
             }
 
             val iconLoader = remember(prefs.iconPackMode, prefs.iconMaskShape) {
-                AetherIconLoader { appKey, pkg, activity, userSerial, versionCode, sizePx ->
-                    iconEngine.loadIcon(
+                object : AetherIconLoader {
+                    override fun peek(
+                        appKey: String,
+                        versionCode: Long,
+                        sizePx: Int,
+                    ): ImageBitmap? = iconEngine.getFromMemory(
+                        IconCacheKey(
+                            appKey = appKey,
+                            packMode = prefs.iconPackMode,
+                            maskShape = prefs.iconMaskShape,
+                            sizePx = sizePx,
+                            versionCode = versionCode,
+                        ),
+                    )?.asImageBitmap()
+
+                    override suspend fun load(
+                        appKey: String,
+                        packageName: String,
+                        activityName: String,
+                        userSerial: Long,
+                        versionCode: Long,
+                        sizePx: Int,
+                    ): ImageBitmap? = iconEngine.loadIcon(
                         key = IconCacheKey(
                             appKey = appKey,
                             packMode = prefs.iconPackMode,
@@ -120,20 +252,41 @@ class HomeActivity : ComponentActivity() {
                             sizePx = sizePx,
                             versionCode = versionCode,
                         ),
-                        packageName = pkg,
-                        activityName = activity,
+                        packageName = packageName,
+                        activityName = activityName,
                         userSerial = userSerial,
                     )?.asImageBitmap()
                 }
             }
 
-            val startDest: Any = if (prefs.onboardingCompleted) HomeRoute else OnboardingRoute
+            val startDest: Any = remember(prefs.onboardingCompleted) {
+                if (prefs.onboardingCompleted) HomeRoute else OnboardingRoute
+            }
+
+            val customAccentColor = remember(prefs.useWallpaperAccent, prefs.extractedAccentArgb) {
+                if (prefs.useWallpaperAccent) prefs.extractedAccentArgb?.let { androidx.compose.ui.graphics.Color(it) }
+                else null
+            }
+            val customSecondaryColor = remember(prefs.useWallpaperAccent, prefs.extractedSecondaryArgb) {
+                if (prefs.useWallpaperAccent) prefs.extractedSecondaryArgb?.let { androidx.compose.ui.graphics.Color(it) }
+                else null
+            }
 
             CompositionLocalProvider(
                 LocalAetherIconLoader provides iconLoader,
-                LocalCustomWallpaperBitmap provides customWallpaperBitmap,
+                LocalCustomWallpaperBitmap provides homeWallpaperBitmap,
+                LocalDrawerWallpaperBitmap provides drawerWallpaperBitmap,
             ) {
-                AetherTheme(darkTheme = darkTheme) {
+                AetherTheme(
+                    darkTheme = darkTheme,
+                    accentOption = accentOption,
+                    customAccentColor = customAccentColor,
+                    customSecondaryColor = customSecondaryColor,
+                    fontOption = fontOption,
+                    fontWeight = fontWeight,
+                    clockOnlyFont = clockOnlyFont,
+                    customFontFamily = customFontFamily,
+                ) {
                     val navController = rememberNavController()
                     NavHost(
                         navController = navController,
@@ -160,6 +313,9 @@ class HomeActivity : ComponentActivity() {
                                 onOpenSearch = {
                                     navController.navigate(SearchRoute) { launchSingleTop = true }
                                 },
+                                onOpenWidgets = {
+                                    navController.navigate(WidgetsRoute) { launchSingleTop = true }
+                                },
                                 onOpenSettings = {
                                     navController.navigate(SettingsRoute) { launchSingleTop = true }
                                 },
@@ -176,12 +332,31 @@ class HomeActivity : ComponentActivity() {
                                 onOpenSettings = {
                                     navController.navigate(SettingsRoute) { launchSingleTop = true }
                                 },
+                                onOpenWidgets = {
+                                    navController.navigate(WidgetsRoute) { launchSingleTop = true }
+                                },
                             )
                         }
-                        composable<WidgetsRoute> { WidgetsScreen() }
+                        composable<WidgetsRoute> {
+                            WidgetsScreen(
+                                onBack = { navController.popBackStack() },
+                                onOpenSearch = {
+                                    navController.navigate(SearchRoute) { launchSingleTop = true }
+                                },
+                                onOpenDrawer = {
+                                    navController.navigate(DrawerRoute) { launchSingleTop = true }
+                                },
+                                onOpenSettings = {
+                                    navController.navigate(SettingsRoute) { launchSingleTop = true }
+                                },
+                            )
+                        }
                         composable<SettingsRoute> {
                             SettingsScreen(
                                 onBack = { navController.popBackStack() },
+                                onOpenWidgets = {
+                                    navController.navigate(WidgetsRoute) { launchSingleTop = true }
+                                },
                                 appVersion = BuildConfig.VERSION_NAME,
                                 appVersionCode = BuildConfig.VERSION_CODE,
                             )

@@ -1,18 +1,21 @@
 package app.aether.core.designsystem.effects
 
-import androidx.compose.foundation.Canvas
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -21,13 +24,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.R as DsR
 import app.aether.core.designsystem.theme.AetherColors
 import kotlin.math.max
 
-/**
- * Pure UI-layer wallpaper configuration decoupled from persistence/domain models.
- */
 @Immutable
 enum class WallpaperScaleOption { CROP, FIT, FILL_WIDTH }
 
@@ -36,21 +37,19 @@ enum class ScrimToneOption { AUTO, DARK, LIGHT }
 
 @Immutable
 data class WallpaperLayerConfig(
-    val wallpaperId: String = "obsidian_ridge",
+    val wallpaperId: String = "aurora_nebula",
     val customBitmap: ImageBitmap? = null,
     val scaleMode: WallpaperScaleOption = WallpaperScaleOption.CROP,
     val zoom: Float = 1.0f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
-    val scrimAlpha: Float = 0.65f,
+    val scrimAlpha: Float = 0.15f,
     val scrimTone: ScrimToneOption = ScrimToneOption.AUTO,
     val gradientVignetteEnabled: Boolean = true,
+    val blurDp: Float = 0f,
+    val opacity: Float = 1.0f,
 )
 
-/**
- * Computes whether the effective scrim backdrop is dark so text/icons maintain
- * crisp readability across light, dark, and busy gallery wallpapers.
- */
 @Composable
 fun rememberEffectiveDarkBackdrop(
     scrimTone: ScrimToneOption,
@@ -64,13 +63,9 @@ fun rememberEffectiveDarkBackdrop(
 }
 
 /**
- * Completely independent wallpaper rendering layer supporting:
- * - User gallery bitmaps
- * - Built-in default photography
- * - Procedural minimalist monochrome presets
- * - Solid canvas
- * - Independent scaling, zoom, horizontal/vertical positioning
- * - Contrast-aware scrim and directional readability vignette
+ * High-performance independent wallpaper layer.
+ * Uses drawWithCache for all procedural Aurora gradients and vignettes so
+ * onDraw performs ZERO allocations per frame (60–120 FPS safe).
  */
 @Composable
 fun WallpaperLayer(
@@ -84,7 +79,7 @@ fun WallpaperLayer(
         ScrimToneOption.AUTO -> isDarkTheme
     }
     val baseBg = if (isDarkTheme) AetherColors.DarkBackground else AetherColors.LightBackground
-    val scrimColor = if (useDarkScrim) Color(0xFF0A0C0F) else Color(0xFFF6F7FB)
+    val scrimColor = if (useDarkScrim) Color(0xFF040814) else Color(0xFFF0F4FF)
 
     val contentScale = when (config.scaleMode) {
         WallpaperScaleOption.CROP -> ContentScale.Crop
@@ -95,42 +90,48 @@ fun WallpaperLayer(
     val safeZoom = config.zoom.coerceIn(1.0f, 3.0f)
     val safeOffsetX = config.offsetX.coerceIn(-1f, 1f)
     val safeOffsetY = config.offsetY.coerceIn(-1f, 1f)
+    val safeBlur = config.blurDp.coerceIn(0f, 24f)
+    val safeOpacity = config.opacity.coerceIn(0.25f, 1.0f)
 
-    BoxWithConstraints(
+    val scaleMode = config.scaleMode
+    Box(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
             .background(baseBg),
     ) {
-        val maxTranslationX = (constraints.maxWidth * (safeZoom - 1f) * 0.5f) +
-            if (config.scaleMode != WallpaperScaleOption.CROP) constraints.maxWidth * 0.2f else 0f
-        val maxTranslationY = (constraints.maxHeight * (safeZoom - 1f) * 0.5f) +
-            if (config.scaleMode != WallpaperScaleOption.CROP) constraints.maxHeight * 0.25f else 0f
-
+        val blurModifier = if (safeBlur > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Modifier.blur(radius = safeBlur.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+        } else {
+            Modifier
+        }
         val transformModifier = Modifier
             .fillMaxSize()
+            .then(blurModifier)
             .graphicsLayer {
+                val maxTranslationX = (size.width * (safeZoom - 1f) * 0.5f) +
+                    if (scaleMode != WallpaperScaleOption.CROP) size.width * 0.2f else 0f
+                val maxTranslationY = (size.height * (safeZoom - 1f) * 0.5f) +
+                    if (scaleMode != WallpaperScaleOption.CROP) size.height * 0.25f else 0f
                 scaleX = safeZoom
                 scaleY = safeZoom
                 translationX = safeOffsetX * maxTranslationX
                 translationY = safeOffsetY * maxTranslationY
+                alpha = safeOpacity
             }
 
         when {
             config.wallpaperId == "solid" -> {
-                Box(modifier = Modifier.fillMaxSize().background(baseBg))
+                Spacer(modifier = Modifier.fillMaxSize().background(baseBg))
             }
-            config.wallpaperId == "monochrome_horizon" -> {
-                MonochromeHorizonPreset(
-                    isDarkTheme = isDarkTheme,
-                    modifier = transformModifier,
-                )
+            config.wallpaperId == "aurora_nebula" -> {
+                AuroraNebulaPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
             }
-            config.wallpaperId == "deep_void" -> {
-                DeepVoidPreset(
-                    isDarkTheme = isDarkTheme,
-                    modifier = transformModifier,
-                )
+            config.wallpaperId == "midnight_iris" -> {
+                MidnightIrisPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+            }
+            config.wallpaperId == "electric_horizon" -> {
+                ElectricHorizonPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
             }
             config.wallpaperId == "gallery" && config.customBitmap != null -> {
                 Image(
@@ -141,8 +142,7 @@ fun WallpaperLayer(
                     modifier = transformModifier,
                 )
             }
-            else -> {
-                // Default wallpaper fallback (always works even if custom image is missing)
+            config.wallpaperId == "obsidian_ridge" -> {
                 Image(
                     painter = painterResource(DsR.drawable.wallpaper_obsidian_ridge),
                     contentDescription = null,
@@ -151,146 +151,231 @@ fun WallpaperLayer(
                     modifier = transformModifier,
                 )
             }
+            else -> {
+                AuroraNebulaPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+            }
         }
 
-        // Uniform readability scrim (skipped only when completely transparent or pure solid)
-        if (config.wallpaperId != "solid" && config.scrimAlpha > 0.005f) {
-            Box(
+        // Cached readability scrim + directional vignette (zero per-frame Brush creation)
+        if (config.wallpaperId != "solid" && (config.scrimAlpha > 0.005f || config.gradientVignetteEnabled)) {
+            val scrimAlpha = config.scrimAlpha.coerceIn(0f, 1f)
+            val vignetteEnabled = config.gradientVignetteEnabled
+            Spacer(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(scrimColor.copy(alpha = config.scrimAlpha.coerceIn(0f, 1f))),
-            )
-        }
-
-        // Directional top/bottom gradient vignette keeps clock & thumb-zone favorites crisp
-        // while letting the center of the wallpaper breathe.
-        if (config.gradientVignetteEnabled && config.wallpaperId != "solid") {
-            val edgeAlpha = (0.28f + config.scrimAlpha * 0.35f).coerceIn(0f, 0.72f)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.0f to scrimColor.copy(alpha = edgeAlpha),
-                            0.28f to scrimColor.copy(alpha = edgeAlpha * 0.12f),
-                            0.55f to Color.Transparent,
-                            0.78f to scrimColor.copy(alpha = edgeAlpha * 0.42f),
-                            1.0f to scrimColor.copy(alpha = (edgeAlpha * 1.15f).coerceAtMost(0.85f)),
-                        ),
-                    ),
+                    .drawWithCache {
+                        val edgeAlpha = (0.20f + scrimAlpha * 0.36f).coerceIn(0f, 0.72f)
+                        val vignetteBrush = if (vignetteEnabled) {
+                            Brush.verticalGradient(
+                                0.0f to scrimColor.copy(alpha = edgeAlpha),
+                                0.30f to Color.Transparent,
+                                0.62f to Color.Transparent,
+                                0.85f to scrimColor.copy(alpha = edgeAlpha * 0.52f),
+                                1.0f to scrimColor.copy(alpha = (edgeAlpha * 1.15f).coerceAtMost(0.84f)),
+                            )
+                        } else {
+                            null
+                        }
+                        onDrawBehind {
+                            if (scrimAlpha > 0.005f) {
+                                drawRect(color = scrimColor.copy(alpha = scrimAlpha))
+                            }
+                            if (vignetteBrush != null) {
+                                drawRect(brush = vignetteBrush)
+                            }
+                        }
+                    },
             )
         }
     }
 }
 
 /**
- * Procedural monochrome ridge/horizon backdrop — crisp at any resolution, zero APK bloat.
+ * Signature Aether Aurora preset: Deep navy canvas with sweeping indigo, violet,
+ * electric-blue, and cyan luminous aurora ribbons — fully cached in GPU memory.
  */
 @Composable
-private fun MonochromeHorizonPreset(
+private fun AuroraNebulaPreset(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val m = max(w, h)
 
-        val skyBrush = if (isDarkTheme) {
-            Brush.verticalGradient(
-                0f to Color(0xFF0A0C10),
-                0.42f to Color(0xFF161B22),
-                0.68f to Color(0xFF232A33),
-                1f to Color(0xFF0D1015),
-            )
-        } else {
-            Brush.verticalGradient(
-                0f to Color(0xFFECEFF4),
-                0.48f to Color(0xFFD8DEE7),
-                0.72f to Color(0xFFC5CDD8),
-                1f to Color(0xFFADB6C4),
-            )
-        }
-        drawRect(brush = skyBrush)
+            val base = if (isDarkTheme) {
+                Brush.verticalGradient(
+                    0f to Color(0xFF040715),
+                    0.35f to Color(0xFF091230),
+                    0.72f to Color(0xFF0E1130),
+                    1f to Color(0xFF050816),
+                )
+            } else {
+                Brush.verticalGradient(
+                    0f to Color(0xFFEAF0FF),
+                    0.50f to Color(0xFFDFE5FF),
+                    1f to Color(0xFFEAF6FF),
+                )
+            }
 
-        // Subtle luminous horizon mist arc
-        drawCircle(
-            brush = Brush.radialGradient(
+            val indigoGlow = Brush.radialGradient(
                 colors = if (isDarkTheme) {
-                    listOf(Color(0xFF3E4C5E).copy(alpha = 0.45f), Color.Transparent)
+                    listOf(Color(0xFF4F46E5).copy(alpha = 0.55f), Color(0xFF312E81).copy(alpha = 0.22f), Color.Transparent)
                 } else {
-                    listOf(Color.White.copy(alpha = 0.65f), Color.Transparent)
+                    listOf(Color(0xFF818CF8).copy(alpha = 0.34f), Color.Transparent)
                 },
-                center = Offset(w * 0.5f, h * 0.48f),
-                radius = max(w, h) * 0.55f,
-            ),
-            radius = max(w, h) * 0.55f,
-            center = Offset(w * 0.5f, h * 0.48f),
-        )
+                center = Offset(w * 0.16f, h * 0.20f),
+                radius = m * 0.62f,
+            )
 
-        // Far ridge
-        val farPath = Path().apply {
-            moveTo(0f, h * 0.62f)
-            cubicTo(w * 0.25f, h * 0.54f, w * 0.52f, h * 0.60f, w * 0.78f, h * 0.51f)
-            cubicTo(w * 0.90f, h * 0.48f, w * 0.96f, h * 0.53f, w, h * 0.52f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(
-            path = farPath,
-            color = if (isDarkTheme) Color(0xFF14181F) else Color(0xFFB5BECC),
-        )
+            val violetGlow = Brush.radialGradient(
+                colors = if (isDarkTheme) {
+                    listOf(Color(0xFF8B5CF6).copy(alpha = 0.44f), Color(0xFF5B21B6).copy(alpha = 0.18f), Color.Transparent)
+                } else {
+                    listOf(Color(0xFFC4B5FD).copy(alpha = 0.42f), Color.Transparent)
+                },
+                center = Offset(w * 0.88f, h * 0.34f),
+                radius = m * 0.58f,
+            )
 
-        // Mid ridge
-        val midPath = Path().apply {
-            moveTo(0f, h * 0.68f)
-            cubicTo(w * 0.20f, h * 0.64f, w * 0.42f, h * 0.72f, w * 0.68f, h * 0.63f)
-            cubicTo(w * 0.84f, h * 0.59f, w * 0.94f, h * 0.66f, w, h * 0.64f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(
-            path = midPath,
-            color = if (isDarkTheme) Color(0xFF0E1116) else Color(0xFF9EA8B8),
-        )
+            val cyanArc = Brush.radialGradient(
+                colors = if (isDarkTheme) {
+                    listOf(Color(0xFF22D3EE).copy(alpha = 0.34f), Color(0xFF2563EB).copy(alpha = 0.22f), Color.Transparent)
+                } else {
+                    listOf(Color(0xFF67E8F9).copy(alpha = 0.34f), Color.Transparent)
+                },
+                center = Offset(w * 0.52f, h * 0.62f),
+                radius = m * 0.54f,
+            )
 
-        // Foreground ridge
-        val nearPath = Path().apply {
-            moveTo(0f, h * 0.78f)
-            cubicTo(w * 0.30f, h * 0.74f, w * 0.58f, h * 0.82f, w, h * 0.73f)
-            lineTo(w, h)
-            lineTo(0f, h)
-            close()
-        }
-        drawPath(
-            path = nearPath,
-            color = if (isDarkTheme) Color(0xFF090B0E) else Color(0xFF8A95A6),
-        )
-    }
+            val ribbon = Path().apply {
+                moveTo(-w * 0.1f, h * 0.56f)
+                cubicTo(w * 0.22f, h * 0.40f, w * 0.58f, h * 0.66f, w * 1.1f, h * 0.36f)
+                lineTo(w * 1.1f, h * 0.54f)
+                cubicTo(w * 0.60f, h * 0.78f, w * 0.26f, h * 0.52f, -w * 0.1f, h * 0.68f)
+                close()
+            }
+            val ribbonBrush = Brush.linearGradient(
+                colors = if (isDarkTheme) {
+                    listOf(
+                        Color(0xFF3B82F6).copy(alpha = 0.18f),
+                        Color(0xFF22D3EE).copy(alpha = 0.24f),
+                        Color(0xFF8B5CF6).copy(alpha = 0.22f),
+                        Color(0xFFC4B5FD).copy(alpha = 0.10f),
+                    )
+                } else {
+                    listOf(
+                        Color(0xFF60A5FA).copy(alpha = 0.22f),
+                        Color(0xFF22D3EE).copy(alpha = 0.18f),
+                        Color(0xFFA78BFA).copy(alpha = 0.20f),
+                    )
+                },
+                start = Offset(0f, h * 0.55f),
+                end = Offset(w, h * 0.38f),
+            )
+
+            onDrawBehind {
+                drawRect(brush = base)
+                drawRect(brush = indigoGlow)
+                drawRect(brush = violetGlow)
+                drawRect(brush = cyanArc)
+                drawPath(path = ribbon, brush = ribbonBrush)
+            }
+        },
+    )
 }
 
 /**
- * Ultra-minimal monochrome radial canvas preset.
+ * Velvety deep navy -> indigo -> violet -> lavender vertical wash.
  */
 @Composable
-private fun DeepVoidPreset(
+private fun MidnightIrisPreset(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val base = if (isDarkTheme) Color(0xFF050608) else Color(0xFFF3F4F8)
-        drawRect(color = base)
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val m = max(w, h)
+            val grad = if (isDarkTheme) {
+                Brush.verticalGradient(
+                    0f to Color(0xFF070A1D),
+                    0.45f to Color(0xFF151742),
+                    0.80f to Color(0xFF2A1B5E),
+                    1f to Color(0xFF090B1C),
+                )
+            } else {
+                Brush.verticalGradient(
+                    0f to Color(0xFFF3F0FF),
+                    0.50f to Color(0xFFE0E7FF),
+                    1f to Color(0xFFEDE9FE),
+                )
+            }
+            val bloom = Brush.radialGradient(
+                colors = if (isDarkTheme) {
+                    listOf(Color(0xFFA78BFA).copy(alpha = 0.32f), Color(0xFF6366F1).copy(alpha = 0.14f), Color.Transparent)
+                } else {
+                    listOf(Color(0xFFC4B5FD).copy(alpha = 0.45f), Color.Transparent)
+                },
+                center = Offset(w * 0.5f, h * 0.72f),
+                radius = m * 0.58f,
+            )
+            onDrawBehind {
+                drawRect(brush = grad)
+                drawRect(brush = bloom)
+            }
+        },
+    )
+}
 
-        val core = if (isDarkTheme) Color(0xFF1D2430) else Color(0xFFD6DCE7)
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(core.copy(alpha = 0.85f), core.copy(alpha = 0.25f), Color.Transparent),
-                center = Offset(w * 0.5f, h * 0.36f),
-                radius = max(w, h) * 0.68f,
-            ),
-        )
-    }
+/**
+ * Crisp electric-blue & cyan luminous horizon arc over deep midnight navy.
+ */
+@Composable
+private fun ElectricHorizonPreset(
+    isDarkTheme: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    Spacer(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val m = max(w, h)
+            val bg = if (isDarkTheme) Color(0xFF040814) else Color(0xFFEBF5FF)
+            val arc = Brush.radialGradient(
+                colors = if (isDarkTheme) {
+                    listOf(
+                        Color(0xFF22D3EE).copy(alpha = 0.45f),
+                        Color(0xFF3B82F6).copy(alpha = 0.30f),
+                        Color(0xFF4F46E5).copy(alpha = 0.12f),
+                        Color.Transparent,
+                    )
+                } else {
+                    listOf(
+                        Color(0xFF38BDF8).copy(alpha = 0.36f),
+                        Color(0xFF6366F1).copy(alpha = 0.16f),
+                        Color.Transparent,
+                    )
+                },
+                center = Offset(w * 0.5f, h * 0.92f),
+                radius = m * 0.68f,
+            )
+            val topTint = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF6366F1).copy(alpha = if (isDarkTheme) 0.22f else 0.12f),
+                    Color.Transparent,
+                ),
+                center = Offset(w * 0.25f, h * 0.08f),
+                radius = m * 0.48f,
+            )
+            onDrawBehind {
+                drawRect(color = bg)
+                drawRect(brush = topTint)
+                drawRect(brush = arc)
+            }
+        },
+    )
 }

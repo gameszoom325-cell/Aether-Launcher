@@ -26,7 +26,7 @@ class HomeRoleManager @Inject constructor(
 
 /**
  * Pluggable weather provider contract so weather can be added later as an optional module
- * without introducing INTERNET permission in the core launcher.
+ * without introducing background network requests in the core launcher.
  */
 interface WeatherProvider {
     suspend fun currentWeather(): app.aether.core.model.WeatherSnapshot?

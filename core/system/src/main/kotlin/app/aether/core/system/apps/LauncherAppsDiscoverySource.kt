@@ -114,6 +114,8 @@ class LauncherAppsDiscoverySource @Inject constructor(
 
     override fun loadAllLaunchableApps(): List<AppIndexDiff.DiscoveredApp> {
         val la = launcherApps ?: return emptyList()
+        val pm = context.packageManager
+        val timestampCache = HashMap<String, Long>(128)
         val profiles = allProfiles()
         val out = ArrayList<AppIndexDiff.DiscoveredApp>(128)
         for (profile in profiles) {
@@ -121,7 +123,7 @@ class LauncherAppsDiscoverySource @Inject constructor(
             val serial = serialFor(profile)
             val isWork = isWorkProfile(profile)
             for (info in activities) {
-                out.add(info.toDiscoveredApp(serial, isWork))
+                out.add(info.toDiscoveredApp(serial, isWork, pm, timestampCache))
             }
         }
         return out
@@ -133,9 +135,11 @@ class LauncherAppsDiscoverySource @Inject constructor(
     ): List<AppIndexDiff.DiscoveredApp> {
         val la = launcherApps ?: return emptyList()
         val user = userForSerial(userSerial) ?: return emptyList()
+        val pm = context.packageManager
+        val timestampCache = HashMap<String, Long>(2)
         val activities = runCatching { la.getActivityList(packageName, user) }.getOrDefault(emptyList())
         val isWork = isWorkProfile(user)
-        return activities.map { it.toDiscoveredApp(userSerial, isWork) }
+        return activities.map { it.toDiscoveredApp(userSerial, isWork, pm, timestampCache) }
     }
 
     override fun resolveActivityInfo(
@@ -207,9 +211,13 @@ class LauncherAppsDiscoverySource @Inject constructor(
     private fun LauncherActivityInfo.toDiscoveredApp(
         userSerial: Long,
         isWork: Boolean,
+        pm: PackageManager,
+        timestampCache: MutableMap<String, Long>,
     ): AppIndexDiff.DiscoveredApp {
         val comp = componentName
-        val updatedMs = lastUpdateTimeMillis(comp.packageName)
+        val updatedMs = timestampCache.getOrPut(comp.packageName) {
+            lastUpdateTimeMillis(pm, comp.packageName)
+        }
         return AppIndexDiff.DiscoveredApp(
             key = buildAppKey(comp.packageName, comp.className, userSerial),
             packageName = comp.packageName,
@@ -221,9 +229,8 @@ class LauncherAppsDiscoverySource @Inject constructor(
         )
     }
 
-    private fun lastUpdateTimeMillis(packageName: String): Long =
+    private fun lastUpdateTimeMillis(pm: PackageManager, packageName: String): Long =
         runCatching {
-            val pm = context.packageManager
             val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
             } else {

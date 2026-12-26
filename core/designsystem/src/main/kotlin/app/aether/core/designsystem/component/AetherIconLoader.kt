@@ -13,10 +13,16 @@ import androidx.compose.ui.unit.Dp
 import app.aether.core.designsystem.theme.AetherSize
 
 /**
- * Decoupled lazy icon loader provided at the app root so feature modules never
- * hold direct references to Android bitmap caches or IconEngine internals.
+ * Decoupled lazy icon loader with synchronous Layer-1 memory peek so cached
+ * app icons render on frame 0 without coroutine delay or extra recompositions.
  */
-fun interface AetherIconLoader {
+interface AetherIconLoader {
+    fun peek(
+        appKey: String,
+        versionCode: Long,
+        sizePx: Int,
+    ): ImageBitmap? = null
+
     suspend fun load(
         appKey: String,
         packageName: String,
@@ -30,7 +36,8 @@ fun interface AetherIconLoader {
 val LocalAetherIconLoader = staticCompositionLocalOf<AetherIconLoader?> { null }
 
 /**
- * Remembers and lazily loads an app icon ONLY while this composable is visible in the viewport.
+ * Remembers and lazily loads an app icon ONLY while visible.
+ * Reads memory LRU synchronously first to eliminate scroll flash and extra recompositions.
  */
 @Composable
 fun rememberLazyAppIcon(
@@ -43,10 +50,17 @@ fun rememberLazyAppIcon(
 ): ImageBitmap? {
     val loader = LocalAetherIconLoader.current ?: return null
     val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(48) }
-    var bitmap by remember(appKey, versionCode, sizePx, loader) { mutableStateOf<ImageBitmap?>(null) }
+    val cached = remember(appKey, versionCode, sizePx, loader) {
+        loader.peek(appKey, versionCode, sizePx)
+    }
+    var bitmap by remember(appKey, versionCode, sizePx, loader) {
+        mutableStateOf(cached)
+    }
 
     LaunchedEffect(appKey, versionCode, sizePx, loader) {
-        bitmap = loader.load(appKey, packageName, activityName, userSerial, versionCode, sizePx)
+        if (bitmap == null) {
+            bitmap = loader.load(appKey, packageName, activityName, userSerial, versionCode, sizePx)
+        }
     }
     return bitmap
 }

@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aether.core.data.AppCatalogRepository
 import app.aether.core.data.FolderRepository
+import app.aether.core.data.GestureRepository
 import app.aether.core.data.PreferencesRepository
 import app.aether.core.model.AppEntry
 import app.aether.core.model.FolderInfo
+import app.aether.core.model.GestureActionType
+import app.aether.core.model.GestureTrigger
 import app.aether.core.model.LauncherPreferences
 import app.aether.core.system.device.BatteryStatus
 import app.aether.core.system.device.ClockTick
@@ -20,9 +23,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -37,6 +44,7 @@ data class HomeUiState(
     val folders: ImmutableList<FolderInfo> = persistentListOf(),
     val allApps: ImmutableList<AppEntry> = persistentListOf(),
     val notificationCounts: ImmutableMap<String, Int> = persistentMapOf(),
+    val gestureActions: ImmutableMap<GestureTrigger, GestureActionType> = persistentMapOf(),
     val prefs: LauncherPreferences = LauncherPreferences(),
 ) {
     val notificationDotsEnabled: Boolean get() = prefs.notificationDotsEnabled
@@ -48,28 +56,67 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val appCatalogRepository: AppCatalogRepository,
     private val folderRepository: FolderRepository,
+    private val gestureRepository: GestureRepository,
     private val preferencesRepository: PreferencesRepository,
     private val deviceStatusMonitor: DeviceStatusMonitor,
 ) : ViewModel() {
 
+    private val favoritesFlow = appCatalogRepository.homeFavorites
+        .map { list -> list.filter { !it.isHidden }.toImmutableList() }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
+    private val foldersFlow = folderRepository.folders
+        .map { it.toImmutableList() }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
+    private val visibleAppsFlow = appCatalogRepository.allApps
+        .map { list -> list.filter { !it.isHidden }.toImmutableList() }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
+    private val notificationsFlow = NotificationBadgeStore.state
+        .map { it.countsByPackage.toImmutableMap() }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
+    private val gesturesFlow = gestureRepository.bindings
+        .map { list -> list.associate { it.trigger to it.actionType }.toImmutableMap() }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
+    private val statusFlow = combine(
+        deviceStatusMonitor.observeClock(),
+        deviceStatusMonitor.observeBattery(),
+        notificationsFlow,
+        gesturesFlow,
+    ) { clock, battery, notifs, gestures ->
+        StatusBundle(clock, battery, notifs, gestures)
+    }
+
+    private data class StatusBundle(
+        val clock: ClockTick,
+        val battery: BatteryStatus,
+        val notifs: ImmutableMap<String, Int>,
+        val gestures: ImmutableMap<GestureTrigger, GestureActionType>,
+    )
+
     val uiState: StateFlow<HomeUiState> = combine(
-        combine(
-            deviceStatusMonitor.observeClock(),
-            deviceStatusMonitor.observeBattery(),
-            NotificationBadgeStore.state,
-        ) { clock, battery, notifs -> Triple(clock, battery, notifs) },
-        appCatalogRepository.homeFavorites,
-        folderRepository.folders,
-        appCatalogRepository.allApps,
+        statusFlow,
+        favoritesFlow,
+        foldersFlow,
+        visibleAppsFlow,
         preferencesRepository.preferences,
-    ) { (clock, battery, notifs), favs, folders, all, prefs ->
+    ) { status, favs, folders, all, prefs ->
         HomeUiState(
-            clock = clock,
-            battery = battery,
-            favorites = favs.filter { !it.isHidden }.toImmutableList(),
-            folders = folders.toImmutableList(),
-            allApps = all.filter { !it.isHidden }.toImmutableList(),
-            notificationCounts = notifs.countsByPackage.toImmutableMap(),
+            clock = status.clock,
+            battery = status.battery,
+            favorites = favs,
+            folders = folders,
+            allApps = all,
+            notificationCounts = status.notifs,
+            gestureActions = status.gestures,
             prefs = prefs,
         )
     }.stateIn(
@@ -86,6 +133,12 @@ class HomeViewModel @Inject constructor(
 
     fun expandNotificationShade() {
         deviceStatusMonitor.expandNotificationShade()
+    }
+
+    fun pinToHome(app: AppEntry) {
+        viewModelScope.launch {
+            appCatalogRepository.setHomePin(app.key, pinned = true, rank = uiState.value.favorites.size)
+        }
     }
 
     fun unpinFromHome(app: AppEntry) {

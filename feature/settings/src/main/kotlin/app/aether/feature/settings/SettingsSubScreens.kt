@@ -1,9 +1,9 @@
 package app.aether.feature.settings
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -32,12 +33,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import app.aether.core.designsystem.R as DsR
-import app.aether.core.designsystem.component.AetherCard
 import app.aether.core.designsystem.component.AetherDestructiveButton
 import app.aether.core.designsystem.component.AetherDialog
 import app.aether.core.designsystem.component.AetherHairlineDivider
@@ -48,17 +53,18 @@ import app.aether.core.designsystem.component.AetherSegmentedControl
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.AetherSwitch
 import app.aether.core.designsystem.component.AetherTopBar
+import app.aether.core.designsystem.theme.AetherColors
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
+import app.aether.core.model.AccentPalette
 import app.aether.core.model.GestureActionType
 import app.aether.core.model.GestureTrigger
-import app.aether.core.model.IconMaskShape
-import app.aether.core.model.IconPackMode
 import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
-import app.aether.core.system.notifications.NotificationBadgeStore
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.Locale
 
@@ -68,96 +74,190 @@ internal fun ThemePickerPane(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
+    val palettes = AccentPalette.entries
     Column(modifier = Modifier.fillMaxSize()) {
-        AetherTopBar(title = "Theme Picker", onBack = onBack)
+        AetherTopBar(title = "Theme & Colors", onBack = onBack)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
         ) {
+            // Open luminous Aurora palette preview wash (zero box border)
+            val isDark = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                AetherThemeTokens.colors.accent.copy(alpha = if (isDark) 0.24f else 0.16f),
+                                AetherThemeTokens.colors.violet.copy(alpha = if (isDark) 0.20f else 0.12f),
+                                AetherThemeTokens.colors.cyan.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            ),
+                        ),
+                    )
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "LIVE PALETTE",
+                            style = AetherThemeTokens.extraTypography.monoSmall.copy(
+                                fontSize = 10.sp,
+                                letterSpacing = 1.6.sp,
+                            ),
+                            color = AetherThemeTokens.colors.accent,
+                        )
+                        Text(
+                            text = state.prefs.accentPalette.displayName,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        Text(
+                            text = if (isDark) "Midnight Navy · Aurora Dark" else "Polar Mist · Daylight Light",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(AetherThemeTokens.colors.accentBrush),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(22.dp))
             AetherSectionHeader(title = "Polarity")
+            Spacer(modifier = Modifier.height(6.dp))
             val polarities = ThemePolarity.entries
             AetherSegmentedControl(
-                options = persistentListOf("Dark", "Light", "System"),
+                options = persistentListOf("Aurora Dark", "Polar Light", "System"),
                 selectedIndex = polarities.indexOf(state.prefs.themePolarity).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setThemePolarity(polarities[idx]) },
             )
 
-            AetherSectionHeader(title = "Neutral Surfaces")
-            AetherCard(
-                selected = state.prefs.surfaceTheme == SurfaceTheme.OBSIDIAN_NEUTRAL,
-                onClick = { viewModel.setSurfaceTheme(SurfaceTheme.OBSIDIAN_NEUTRAL) },
-            ) {
-                AetherSettingsRow(
-                    title = "Obsidian Neutral",
-                    subtitle = "#0D0F12 · #1C2025",
-                    trailingContent = {
-                        if (state.prefs.surfaceTheme == SurfaceTheme.OBSIDIAN_NEUTRAL) {
-                            Icon(
-                                painter = painterResource(DsR.drawable.ic_aether_check),
-                                contentDescription = "Selected",
-                                tint = AetherThemeTokens.colors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                )
-            }
-            AetherCard(
-                selected = state.prefs.surfaceTheme == SurfaceTheme.SWISS_PAPER,
-                onClick = { viewModel.setSurfaceTheme(SurfaceTheme.SWISS_PAPER) },
-            ) {
-                AetherSettingsRow(
-                    title = "Swiss Paper",
-                    subtitle = "#F9F9FD · #EDEEF1",
-                    trailingContent = {
-                        if (state.prefs.surfaceTheme == SurfaceTheme.SWISS_PAPER) {
-                            Icon(
-                                painter = painterResource(DsR.drawable.ic_aether_check),
-                                contentDescription = "Selected",
-                                tint = AetherThemeTokens.colors.accent,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
-                )
-            }
+            Spacer(modifier = Modifier.height(22.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(10.dp))
 
-            AetherSectionHeader(title = "Restrained Accent")
-            AetherCard {
-                AetherSettingsRow(
-                    title = "Mineral Slate",
-                    subtitle = "#5B8FB9",
-                    trailingContent = {
-                        Text(
-                            text = "Active",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = AetherThemeTokens.colors.accent,
+            AetherSettingsRow(
+                title = "Match wallpaper colors",
+                subtitle = "Uses contrast-safe accents extracted from your active wallpaper.",
+                trailingContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        state.prefs.extractedAccentArgb?.let { argb ->
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb)),
+                            )
+                        }
+                        AetherSwitch(
+                            checked = state.prefs.useWallpaperAccent,
+                            onCheckedChange = viewModel::setUseWallpaperAccent,
                         )
+                    }
+                },
+            )
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+
+            AetherSectionHeader(title = "Manual Aurora Accent")
+            palettes.forEachIndexed { idx, palette ->
+                val selected = !state.prefs.useWallpaperAccent && state.prefs.accentPalette == palette
+                val swatch = when (palette) {
+                    AccentPalette.AURORA_BLUE -> AetherColors.ElectricBlue
+                    AccentPalette.CYBER_CYAN -> AetherColors.CyberCyan
+                    AccentPalette.ELECTRIC_VIOLET -> AetherColors.Violet
+                    AccentPalette.SOFT_LAVENDER -> AetherColors.Lavender
+                }
+                AetherSettingsRow(
+                    title = palette.displayName,
+                    subtitle = palette.hexLabel,
+                    onClick = { viewModel.setAccentPalette(palette) },
+                    trailingContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier.size(30.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    if (selected) {
+                                        drawCircle(color = swatch.copy(alpha = 0.28f), radius = size.minDimension / 2f)
+                                    }
+                                    drawCircle(color = swatch, radius = size.minDimension * 0.34f)
+                                }
+                            }
+                            if (selected) {
+                                Icon(
+                                    painter = painterResource(DsR.drawable.ic_aether_check),
+                                    contentDescription = "Selected",
+                                    tint = swatch,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     },
                 )
+                if (idx < palettes.lastIndex) AetherHairlineDivider()
             }
 
-            AetherSectionHeader(title = "Icon Style (MVP)")
-            val modes = IconPackMode.entries
-            AetherSegmentedControl(
-                options = persistentListOf("Monochrome", "Adaptive"),
-                selectedIndex = modes.indexOf(state.prefs.iconPackMode).coerceAtLeast(0),
-                onSelect = { idx -> viewModel.setIconPackMode(modes[idx]) },
+            Spacer(modifier = Modifier.height(14.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+
+            AetherSectionHeader(title = "Surface Style")
+            AetherSettingsRow(
+                title = "Midnight Navy",
+                subtitle = "#060A18 · Deep indigo & violet depth",
+                leadingIconRes = DsR.drawable.ic_aether_settings,
+                leadingTint = AetherColors.Indigo,
+                onClick = { viewModel.setSurfaceTheme(SurfaceTheme.OBSIDIAN_NEUTRAL) },
+                trailingContent = {
+                    if (state.prefs.surfaceTheme == SurfaceTheme.OBSIDIAN_NEUTRAL) {
+                        Icon(
+                            painter = painterResource(DsR.drawable.ic_aether_check),
+                            contentDescription = "Selected",
+                            tint = AetherThemeTokens.colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
             )
-            val shapes = IconMaskShape.entries
-            AetherSegmentedControl(
-                options = persistentListOf("Squircle", "Circle", "Sharp"),
-                selectedIndex = shapes.indexOf(state.prefs.iconMaskShape).coerceAtLeast(0),
-                onSelect = { idx -> viewModel.setIconMaskShape(shapes[idx]) },
+            AetherHairlineDivider()
+            AetherSettingsRow(
+                title = "Polar Mist",
+                subtitle = "#F3F6FF · Crisp periwinkle daylight tint",
+                leadingIconRes = DsR.drawable.ic_aether_settings,
+                leadingTint = AetherColors.CyberCyan,
+                onClick = { viewModel.setSurfaceTheme(SurfaceTheme.SWISS_PAPER) },
+                trailingContent = {
+                    if (state.prefs.surfaceTheme == SurfaceTheme.SWISS_PAPER) {
+                        Icon(
+                            painter = painterResource(DsR.drawable.ic_aether_check),
+                            contentDescription = "Selected",
+                            tint = AetherThemeTokens.colors.accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                },
             )
-            Text(
-                text = "External ADW/Nova icon pack support is scheduled for v1.1.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(modifier = Modifier.height(18.dp))
         }
         Box(modifier = Modifier.padding(AetherSpacing.PageMargin)) {
             AetherPrimaryButton(text = "Done", onClick = onBack)
@@ -171,19 +271,28 @@ internal fun GestureSettingsPane(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
 ) {
+    val tints = remember {
+        listOf(
+            AetherColors.CyberCyan,
+            AetherColors.ElectricBlue,
+            AetherColors.Violet,
+            AetherColors.Lavender,
+            AetherColors.Indigo,
+        )
+    }
     Column(modifier = Modifier.fillMaxSize()) {
         AetherTopBar(
-            title = "Gesture Settings",
+            title = "Gestures",
             onBack = onBack,
             trailingAction = {
                 Text(
                     text = "Reset",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AetherThemeTokens.colors.accent,
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(role = Role.Button, onClick = viewModel::resetGestures)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             },
         )
@@ -192,30 +301,32 @@ internal fun GestureSettingsPane(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
         ) {
-            AetherSectionHeader(title = "Home Screen Gestures")
-            AetherCard {
-                state.gestures.forEachIndexed { idx, binding ->
-                    AetherSettingsRow(
-                        title = binding.trigger.prettyLabel(),
-                        subtitle = binding.actionType.prettyLabel(),
-                        onClick = { viewModel.cycleGestureAction(binding.trigger, binding.actionType) },
-                    )
-                    if (idx < state.gestures.lastIndex) AetherHairlineDivider()
-                }
-            }
-            AetherCard {
+            AetherSectionHeader(title = "Home Screen Gestures", trailingMono = "${state.gestures.size} active")
+            state.gestures.forEachIndexed { idx, binding ->
                 AetherSettingsRow(
-                    title = "Haptic feedback on gesture",
-                    trailingContent = {
-                        AetherSwitch(
-                            checked = state.prefs.hapticGesturesEnabled,
-                            onCheckedChange = viewModel::setHapticGesturesEnabled,
-                        )
-                    },
+                    title = binding.trigger.prettyLabel(),
+                    subtitle = binding.actionType.prettyLabel(),
+                    leadingIconRes = DsR.drawable.ic_aether_edit,
+                    leadingTint = tints[idx % tints.size],
+                    onClick = { viewModel.cycleGestureAction(binding.trigger, binding.actionType) },
                 )
+                AetherHairlineDivider()
             }
+
+            Spacer(modifier = Modifier.height(18.dp))
+            AetherSectionHeader(title = "Feedback")
+            AetherSettingsRow(
+                title = "Haptic feedback on gesture",
+                subtitle = "Subtle tactile confirmation for swipes and rail jumps.",
+                trailingContent = {
+                    AetherSwitch(
+                        checked = state.prefs.hapticGesturesEnabled,
+                        onCheckedChange = viewModel::setHapticGesturesEnabled,
+                    )
+                },
+            )
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
@@ -237,11 +348,13 @@ internal fun BackupRestorePane(
         if (uri != null) {
             scope.launch {
                 val json = viewModel.exportBackupJson(appVersion)
-                val ok = runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.encodeToByteArray())
-                    }
-                }.isSuccess
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.encodeToByteArray())
+                        }
+                    }.isSuccess
+                }
                 viewModel.setBackupMessage(
                     if (ok) "Backup exported successfully." else "Failed to write backup file.",
                 )
@@ -253,13 +366,17 @@ internal fun BackupRestorePane(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            val bytes = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            }.getOrNull()
-            if (bytes != null) {
-                viewModel.importBackupBytes(bytes)
-            } else {
-                viewModel.setBackupMessage("Could not read selected backup file.")
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }.getOrNull()
+                }
+                if (bytes != null) {
+                    viewModel.importBackupBytes(bytes)
+                } else {
+                    viewModel.setBackupMessage("Could not read selected backup file.")
+                }
             }
         }
     }
@@ -271,50 +388,69 @@ internal fun BackupRestorePane(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
         ) {
-            AetherCard {
-                Column(modifier = Modifier.padding(AetherSpacing.Md)) {
-                    Text(
-                        text = "Create local snapshot",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Includes favorites, folders, gestures, themes & preferences. Never includes binaries or icons.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(AetherSpacing.Md))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm),
-                    ) {
-                        AetherPrimaryButton(
-                            text = "Export backup",
-                            onClick = { exportLauncher.launch("aether_${LocalDate.now()}.json") },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AetherSecondaryButton(
-                            text = "Import",
-                            onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-                            modifier = Modifier.weight(0.65f),
-                        )
-                    }
-                }
+            AetherSectionHeader(title = "Local Snapshot")
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Export or restore favorites, folders, gestures, themes, fonts, and preferences as a local JSON file. Never includes app binaries or icons.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AetherPrimaryButton(
+                    text = "Export backup",
+                    onClick = { exportLauncher.launch("aether_${LocalDate.now()}.json") },
+                    modifier = Modifier.weight(1f),
+                )
+                AetherSecondaryButton(
+                    text = "Import",
+                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                    modifier = Modifier.weight(0.68f),
+                )
             }
 
             state.backupMessage?.let { msg ->
-                AetherCard {
-                    Text(
-                        text = msg,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AetherThemeTokens.colors.accent,
-                        modifier = Modifier.padding(AetherSpacing.Md),
-                    )
-                }
+                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                    color = AetherThemeTokens.colors.cyan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(AetherThemeTokens.colors.cyan.copy(alpha = 0.12f))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
             }
+
+            Spacer(modifier = Modifier.height(28.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(14.dp))
+            AetherSectionHeader(title = "What Is Included")
+            AetherSettingsRow(
+                title = "Favorites & folders",
+                subtitle = "Pinned apps, custom order, and folder groups.",
+                leadingIconRes = DsR.drawable.ic_aether_folder,
+                leadingTint = AetherColors.Violet,
+            )
+            AetherHairlineDivider()
+            AetherSettingsRow(
+                title = "Appearance & typography",
+                subtitle = "Polarity, Aurora accent, wallpaper framing, and font choice.",
+                leadingIconRes = DsR.drawable.ic_aether_edit,
+                leadingTint = AetherColors.Lavender,
+            )
+            AetherHairlineDivider()
+            AetherSettingsRow(
+                title = "Gestures & behavior",
+                subtitle = "Swipe actions, haptics, dots, and animation settings.",
+                leadingIconRes = DsR.drawable.ic_aether_settings,
+                leadingTint = AetherColors.CyberCyan,
+            )
         }
 
         Box(modifier = Modifier.padding(AetherSpacing.PageMargin)) {
@@ -366,77 +502,176 @@ internal fun AboutPane(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
         ) {
-            AetherCard(
-                onClick = {
-                    versionTaps++
-                    if (versionTaps >= 7) {
-                        versionTaps = 0
-                        onOpenDiagnostics()
-                    }
-                },
-            ) {
-                AetherSettingsRow(
-                    title = "Aether Launcher",
-                    subtitle = "v$appVersion ($appVersionCode) · ${diag?.refreshRateHz ?: 60}Hz",
-                    leadingIconRes = DsR.drawable.ic_aether_apps,
-                    trailingContent = {
-                        if (versionTaps in 3..6) {
-                            Text(
-                                text = "${7 - versionTaps}",
-                                style = AetherThemeTokens.extraTypography.monoSmall,
-                                color = AetherThemeTokens.colors.accent,
-                            )
+            // Open Aurora brand header (tap 7x for diagnostics)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                AetherThemeTokens.colors.indigo.copy(alpha = 0.20f),
+                                AetherThemeTokens.colors.violet.copy(alpha = 0.16f),
+                                AetherThemeTokens.colors.cyan.copy(alpha = 0.12f),
+                            ),
+                        ),
+                    )
+                    .clickable {
+                        versionTaps++
+                        if (versionTaps >= 7) {
+                            versionTaps = 0
+                            onOpenDiagnostics()
                         }
-                    },
-                )
+                    }
+                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(AetherThemeTokens.colors.accentBrush),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(DsR.drawable.ic_aether_apps),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Aether Launcher",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        text = "v$appVersion ($appVersionCode) · ${diag?.refreshRateHz ?: 60} Hz",
+                        style = AetherThemeTokens.extraTypography.monoSmall,
+                        color = AetherThemeTokens.colors.cyan,
+                    )
+                }
+                if (versionTaps in 3..6) {
+                    Text(
+                        text = "${7 - versionTaps}",
+                        style = AetherThemeTokens.extraTypography.monoMedium,
+                        color = AetherThemeTokens.colors.lavender,
+                    )
+                }
             }
 
+            Spacer(modifier = Modifier.height(24.dp))
+            AetherSectionHeader(title = "At a Glance")
+            Spacer(modifier = Modifier.height(8.dp))
+            // Open borderless KPI row (zero card boxes!)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AetherSpacing.SmMd),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                AetherCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(AetherSpacing.Md)) {
-                        Text("Telemetry", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text("Zero tracking", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-                AetherCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(AetherSpacing.Md)) {
-                        Text("Memory footprint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        val pssText = diag?.let { String.format(Locale.US, "%.1f MB", it.totalPssMb) } ?: "—"
-                        Text(pssText, style = AetherThemeTokens.extraTypography.monoMedium, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
+                AboutMetric(
+                    label = "TELEMETRY",
+                    value = "Zero",
+                    detail = "100% private",
+                    accent = AetherThemeTokens.colors.success,
+                )
+                AboutMetric(
+                    label = "MEMORY",
+                    value = diag?.let { String.format(Locale.US, "%.0f MB", it.totalPssMb) } ?: "—",
+                    detail = "Total PSS",
+                    accent = AetherThemeTokens.colors.cyan,
+                )
+                AboutMetric(
+                    label = "APPS",
+                    value = state.indexedAppCount.toString(),
+                    detail = "Indexed",
+                    accent = AetherThemeTokens.colors.lavender,
+                )
             }
 
-            AetherCard {
-                AetherSettingsRow(
-                    title = "Open-source licenses",
-                    subtitle = "Apache License 2.0",
-                    onClick = { showLicenses = true },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Offline-first privacy pledge",
-                    subtitle = "Core launcher requests zero INTERNET permission.",
-                )
-            }
+            Spacer(modifier = Modifier.height(24.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+
+            AetherSectionHeader(title = "Legal & Privacy")
+            AetherSettingsRow(
+                title = "Open-source licenses",
+                subtitle = "Apache License 2.0 · SIL OFL 1.1 Fonts",
+                leadingIconRes = DsR.drawable.ic_aether_edit,
+                leadingTint = AetherColors.Lavender,
+                onClick = { showLicenses = true },
+            )
+            AetherHairlineDivider()
+            AetherSettingsRow(
+                title = "Offline-first privacy pledge",
+                subtitle = "Zero tracking or analytics. Network is used only when you download a font.",
+                leadingIconRes = DsR.drawable.ic_aether_lock,
+                leadingTint = AetherColors.CyberCyan,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
     if (showLicenses) {
-        AetherDialog(
-            title = "Open-source licenses",
-            body = "Aether Launcher is licensed under Apache 2.0. Built with Kotlin, Jetpack Compose, AndroidX, Dagger Hilt, Room, DataStore, and Coil 3.",
-            confirmText = "Close",
-            dismissText = "OK",
-            onConfirm = { showLicenses = false },
-            onDismiss = { showLicenses = false },
+        Dialog(onDismissRequest = { showLicenses = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(24.dp),
+            ) {
+                Text(
+                    text = "Open-source licenses",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "Aether Launcher is licensed under Apache 2.0. Built with Kotlin, Jetpack Compose, AndroidX, Dagger Hilt, Room, and DataStore. Bundled Google Fonts and Fontshare typefaces are licensed under SIL Open Font License 1.1.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(22.dp))
+                AetherPrimaryButton(
+                    text = "Close",
+                    onClick = { showLicenses = false },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutMetric(
+    label: String,
+    value: String,
+    detail: String,
+    accent: Color,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = AetherThemeTokens.extraTypography.monoSmall.copy(
+                fontSize = 10.sp,
+                letterSpacing = 1.2.sp,
+            ),
+            color = accent,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 22.sp,
+            ),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = detail,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -451,86 +686,32 @@ internal fun DebugDiagnosticsPane(
     val diag = state.diagnostics
 
     Column(modifier = Modifier.fillMaxSize()) {
-        AetherTopBar(title = "Diagnostics", onBack = onBack, trailingMono = "DEBUG")
+        AetherTopBar(title = "Diagnostics", onBack = onBack, trailingMono = "LIVE")
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
         ) {
-            AetherCard {
-                AetherSettingsRow(
-                    title = "Total PSS",
-                    trailingContent = {
-                        Text(
-                            text = diag?.let { String.format(Locale.US, "%.1f MB", it.totalPssMb) } ?: "—",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = AetherThemeTokens.colors.accent,
-                        )
-                    },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Java Heap Used",
-                    trailingContent = {
-                        Text(
-                            text = diag?.let { String.format(Locale.US, "%.1f MB", it.javaHeapMb) } ?: "—",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Native Heap Allocated",
-                    trailingContent = {
-                        Text(
-                            text = diag?.let { String.format(Locale.US, "%.1f MB", it.nativeHeapMb) } ?: "—",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Display Refresh Rate",
-                    trailingContent = {
-                        Text(
-                            text = "${diag?.refreshRateHz ?: 60} Hz",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Indexed Apps",
-                    trailingContent = {
-                        Text(
-                            text = state.indexedAppCount.toString(),
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-                AetherHairlineDivider()
-                AetherSettingsRow(
-                    title = "Icon Memory LRU",
-                    trailingContent = {
-                        Text(
-                            text = String.format(Locale.US, "%d · %.2f MB", state.iconCacheCount, state.iconCacheMb),
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    },
-                )
-            }
+            AetherSectionHeader(title = "Runtime Metrics")
+            DiagRow("Total PSS", diag?.let { String.format(Locale.US, "%.1f MB", it.totalPssMb) } ?: "—", AetherThemeTokens.colors.cyan)
+            AetherHairlineDivider()
+            DiagRow("Java Heap Used", diag?.let { String.format(Locale.US, "%.1f MB", it.javaHeapMb) } ?: "—", MaterialTheme.colorScheme.onSurface)
+            AetherHairlineDivider()
+            DiagRow("Native Heap Allocated", diag?.let { String.format(Locale.US, "%.1f MB", it.nativeHeapMb) } ?: "—", MaterialTheme.colorScheme.onSurface)
+            AetherHairlineDivider()
+            DiagRow("Display Refresh Rate", "${diag?.refreshRateHz ?: 60} Hz", AetherThemeTokens.colors.lavender)
+            AetherHairlineDivider()
+            DiagRow("Indexed Apps", state.indexedAppCount.toString(), MaterialTheme.colorScheme.onSurface)
+            AetherHairlineDivider()
+            DiagRow("Icon Memory LRU", String.format(Locale.US, "%d · %.2f MB", state.iconCacheCount, state.iconCacheMb), AetherThemeTokens.colors.accent)
+
+            Spacer(modifier = Modifier.height(24.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                AetherSecondaryButton(
+                AetherPrimaryButton(
                     text = "Refresh",
                     onClick = viewModel::refreshDiagnostics,
                     modifier = Modifier.weight(1f),
@@ -541,8 +722,23 @@ internal fun DebugDiagnosticsPane(
                     modifier = Modifier.weight(1f),
                 )
             }
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun DiagRow(label: String, value: String, valueColor: Color) {
+    AetherSettingsRow(
+        title = label,
+        trailingContent = {
+            Text(
+                text = value,
+                style = AetherThemeTokens.extraTypography.monoSmall,
+                color = valueColor,
+            )
+        },
+    )
 }
 
 private fun GestureTrigger.prettyLabel(): String = when (this) {

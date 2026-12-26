@@ -16,7 +16,6 @@ import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.R
 import app.aether.core.designsystem.component.AetherAppTile
 import app.aether.core.designsystem.component.AetherBottomSheetCard
-import app.aether.core.designsystem.component.AetherCard
 import app.aether.core.designsystem.component.AetherChip
 import app.aether.core.designsystem.component.AetherEmptyState
 import app.aether.core.designsystem.component.AetherFavoriteAppRow
@@ -41,7 +40,7 @@ private fun ShowcaseContent() {
             .padding(AetherSpacing.PageMargin),
         verticalArrangement = Arrangement.spacedBy(AetherSpacing.SmMd),
     ) {
-        AetherTopBar(title = "Settings", onBack = {}, trailingMono = "v0.1.0")
+        AetherTopBar(title = "Settings", onBack = {}, trailingMono = "v0.1.1")
         AetherSearchPill(placeholder = "Search apps or swipe up", onClick = {})
         Row(horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm)) {
             AetherChip(label = "84%", mono = true, selected = true)
@@ -53,21 +52,19 @@ private fun ShowcaseContent() {
             selectedIndex = 0,
             onSelect = {},
         )
-        AetherSectionHeader(title = "Appearance", trailingMono = "3")
-        AetherCard {
-            AetherSettingsRow(
-                title = "Theme & Polarity",
-                subtitle = "Obsidian Neutral · Dark",
-                leadingIconRes = R.drawable.ic_aether_settings,
-                onClick = {},
-            )
-            AetherHairlineDivider()
-            AetherSettingsRow(
-                title = "Haptic feedback on gesture",
-                leadingIconRes = R.drawable.ic_aether_check,
-                trailingContent = { AetherSwitch(checked = true, onCheckedChange = {}) },
-            )
-        }
+        AetherSectionHeader(title = "Personalize", trailingMono = "3")
+        AetherSettingsRow(
+            title = "Theme & Colors",
+            subtitle = "Aurora Blue · Midnight Navy",
+            leadingIconRes = R.drawable.ic_aether_settings,
+            onClick = {},
+        )
+        AetherHairlineDivider()
+        AetherSettingsRow(
+            title = "Haptic feedback on gesture",
+            leadingIconRes = R.drawable.ic_aether_check,
+            trailingContent = { AetherSwitch(checked = true, onCheckedChange = {}) },
+        )
         AetherSectionHeader(title = "Favorites")
         AetherFavoriteAppRow(
             label = "Signal",
@@ -85,13 +82,13 @@ private fun ShowcaseContent() {
     }
 }
 
-@Preview(name = "DesignSystem — Dark Normal", showBackground = true, widthDp = 390, heightDp = 820)
+@Preview(name = "DesignSystem — Aurora Dark", showBackground = true, widthDp = 390, heightDp = 820)
 @Composable
 private fun DesignSystemDarkPreview() {
     AetherTheme(darkTheme = true) { ShowcaseContent() }
 }
 
-@Preview(name = "DesignSystem — Light Swiss Paper", showBackground = true, widthDp = 390, heightDp = 820)
+@Preview(name = "DesignSystem — Polar Mist Light", showBackground = true, widthDp = 390, heightDp = 820)
 @Composable
 private fun DesignSystemLightPreview() {
     AetherTheme(darkTheme = false) { ShowcaseContent() }

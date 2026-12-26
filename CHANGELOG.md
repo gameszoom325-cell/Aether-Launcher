@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+### Added
+- **Home Screen & App Drawer Customization (Phase 3):** Clock styles (`Inline`, `Stacked`, `Minimal`), Home/Drawer `List` or `Grid` (`3–5` columns), icon size (`32–56 dp`), row spacing (`0–12 dp`), label visibility toggles, Drawer sort modes (`A–Z`, `Recent`, `Z–A`), optional Recent & Favorites sections, folder styles (`Squircle`, `Pill`, `Minimal`), local recent search history (max 8), direct **Add to Home** picker, full long-press menus (including Uninstall), and edge-guarded gesture bindings.
+- **Fonts & Typography Studio (Phase 4):** **Browse / Installed / Custom** tabs, 14 bundled OFL/ITF-FFL fonts with real variable weight axes (`Regular`, `Medium`, `SemiBold`, `Bold`), 12 on-demand downloadable Google Fonts with live progress/retry, custom `.TTF`/`.OTF` import via `OpenDocument`, rename dialog, active-font delete guard, and 6-element live Font Preview modal.
+- **Wallpapers & Appearance Gallery (Phase 5):** **My Wallpapers** library with cached `360 px` thumbnails and legacy migration, **Recent Wallpapers**, separate Home/Drawer configs, native Android Photo Picker (JPG/JPEG/PNG/WebP, zero storage permissions), full-screen preview with **Home / Drawer / Both** apply targets, `Zoom`/`Pos X`/`Pos Y`/`Dim`/`Blur` (API 31+ GPU `Modifier.blur`)/`Opacity`/tint controls, and automatic vibrancy-weighted HSV accent color extraction.
+
+### Changed
+- **Performance Optimization (Phase 1):** Offloaded notification listener Binder IPC, deduplicated badges and icon loads, optimized search normalization with ASCII fast path, removed `BoxWithConstraints` from `WallpaperLayer`, deferred `Canvas` particle reads, and wired `onTrimMemory` to icon, wallpaper, library, and font caches.
+- **Aether Aurora Visual Redesign (Phase 2):** Deep navy canvas with dynamic electric blue, indigo, violet, cyan, and lavender accents; removed legacy boxed card layouts and harsh borders; fixed Search Light Mode contrast; added GPU press-scale feedback.
+- **Privacy Disclosure:** Updated Settings & About text transparently (`INTERNET` declared strictly for user-initiated font downloads; zero telemetry or background network calls).
+- **Versioning:** Bumped `appVersionName` to `0.2.0` and `appVersionCode` to `3` (preserving published `v0.1.1`).
+
+### Fixed
+- Hardened `BackupCodec` with `safeClamp` finite float guards and Phase 5 `wallpaperBlurDp`, `wallpaperOpacity`, and `recentWallpaperIds` sanitization (+ unit test coverage).
+- Replaced static violet gradient on Home App Drawer button with dynamic `accentSecondary` for wallpaper-derived accent consistency.
+- Rethrew coroutine `CancellationException` inside `FontLibraryManager` and `WallpaperLibraryManager` so cancelled downloads/imports propagate cleanly.
+
 ## [0.1.1] - 2026-12-26
 
 ### Added

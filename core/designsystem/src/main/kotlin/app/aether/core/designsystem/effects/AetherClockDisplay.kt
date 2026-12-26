@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -31,10 +32,16 @@ import androidx.compose.ui.unit.sp
 import app.aether.core.designsystem.theme.AetherMotion
 import app.aether.core.designsystem.theme.AetherThemeTokens
 
+@Immutable
+enum class ClockStyleOption {
+    INLINE,
+    STACKED,
+    MINIMAL,
+}
+
 /**
- * Refined minimalist clock component with optional animated digit transitions,
- * gentle breathing separator pulse, and contrast-aware legibility shadow.
- * Completely independent of the wallpaper behind it.
+ * Hero Aurora clock display supporting Inline, Stacked, and Minimal styles.
+ * Preserves Phase 1 deferred GPU-layer colon pulse (zero clock recompositions) and memoized styles.
  */
 @Composable
 fun AetherClockDisplay(
@@ -47,61 +54,107 @@ fun AetherClockDisplay(
     textShadowEnabled: Boolean,
     isDarkBackdrop: Boolean,
     modifier: Modifier = Modifier,
+    accentColor: Color = AetherThemeTokens.colors.cyan,
+    styleOption: ClockStyleOption = ClockStyleOption.INLINE,
 ) {
-    val shadow = if (textShadowEnabled) {
-        Shadow(
-            color = if (isDarkBackdrop) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.72f),
-            offset = Offset(0f, 2f),
-            blurRadius = 14f,
+    val shadow = remember(textShadowEnabled, isDarkBackdrop) {
+        if (textShadowEnabled) {
+            Shadow(
+                color = if (isDarkBackdrop) Color(0xFF02040D).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.72f),
+                offset = Offset(0f, 3f),
+                blurRadius = 18f,
+            )
+        } else {
+            null
+        }
+    }
+
+    val colonAlphaState = if (animationsEnabled && styleOption != ClockStyleOption.STACKED) {
+        val transition = rememberInfiniteTransition(label = "clock_colon")
+        transition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 0.32f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1_500, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "colon_pulse",
         )
     } else {
         null
     }
 
-    val colonAlpha = if (animationsEnabled) {
-        val transition = rememberInfiniteTransition(label = "clock_colon")
-        val value by transition.animateFloat(
-            initialValue = 1.0f,
-            targetValue = 0.38f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1_600, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "colon_pulse",
-        )
-        value
-    } else {
-        0.92f
-    }
-
-    val heroStyle = AetherThemeTokens.extraTypography.clockDisplayHero.copy(shadow = shadow)
-    val dateStyle = AetherThemeTokens.extraTypography.editorialDate.copy(shadow = shadow)
-
-    Column(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AnimatedClockSegment(
-                text = hoursText,
-                style = heroStyle,
-                color = primaryColor,
-                animated = animationsEnabled,
+    val baseHero = AetherThemeTokens.extraTypography.clockDisplayHero
+    val baseDate = AetherThemeTokens.extraTypography.editorialDate
+    val heroStyle = remember(baseHero, shadow, styleOption) {
+        when (styleOption) {
+            ClockStyleOption.INLINE -> baseHero.copy(shadow = shadow)
+            ClockStyleOption.STACKED -> baseHero.copy(
+                fontSize = 72.sp,
+                lineHeight = 68.sp,
+                letterSpacing = (-2.5).sp,
+                shadow = shadow,
             )
-            Text(
-                text = ":",
-                style = heroStyle.copy(fontWeight = FontWeight.Medium),
-                color = primaryColor,
-                modifier = Modifier.graphicsLayer { alpha = colonAlpha },
-            )
-            AnimatedClockSegment(
-                text = minutesText,
-                style = heroStyle,
-                color = primaryColor,
-                animated = animationsEnabled,
+            ClockStyleOption.MINIMAL -> baseHero.copy(
+                fontSize = 44.sp,
+                lineHeight = 46.sp,
+                letterSpacing = (-1.2).sp,
+                shadow = shadow,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+    }
+    val colonStyle = remember(heroStyle) { heroStyle.copy(fontWeight = FontWeight.Medium) }
+    val dateStyle = remember(baseDate, shadow) {
+        baseDate.copy(shadow = shadow, letterSpacing = 2.0.sp, fontSize = 11.sp)
+    }
+    val upperDateText = remember(dateText) { dateText.uppercase() }
+
+    Column(modifier = modifier) {
+        when (styleOption) {
+            ClockStyleOption.STACKED -> {
+                AnimatedClockSegment(
+                    text = hoursText,
+                    style = heroStyle,
+                    color = primaryColor,
+                    animated = animationsEnabled,
+                )
+                AnimatedClockSegment(
+                    text = minutesText,
+                    style = heroStyle,
+                    color = accentColor,
+                    animated = animationsEnabled,
+                )
+            }
+            ClockStyleOption.INLINE, ClockStyleOption.MINIMAL -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AnimatedClockSegment(
+                        text = hoursText,
+                        style = heroStyle,
+                        color = primaryColor,
+                        animated = animationsEnabled,
+                    )
+                    Text(
+                        text = ":",
+                        style = colonStyle,
+                        color = accentColor,
+                        modifier = Modifier.graphicsLayer {
+                            // Deferred read: ONLY this GPU layer invalidates, zero recompositions!
+                            alpha = colonAlphaState?.value ?: 0.92f
+                        },
+                    )
+                    AnimatedClockSegment(
+                        text = minutesText,
+                        style = heroStyle,
+                        color = primaryColor,
+                        animated = animationsEnabled,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(if (styleOption == ClockStyleOption.MINIMAL) 4.dp else 6.dp))
         Text(
-            text = dateText.uppercase(),
-            style = dateStyle.copy(letterSpacing = 1.6.sp, fontSize = 12.sp),
+            text = upperDateText,
+            style = dateStyle,
             color = secondaryColor,
         )
     }

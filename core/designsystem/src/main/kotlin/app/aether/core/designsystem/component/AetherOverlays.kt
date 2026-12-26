@@ -1,7 +1,6 @@
 package app.aether.core.designsystem.component
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,14 +30,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import app.aether.core.designsystem.R
-import app.aether.core.designsystem.theme.AetherShapes
-import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 
 /**
- * Calm bottom-anchored sheet container matching Stitch `folder_view`.
- * Flat surface + 1dp border, zero glass blur overhead.
+ * Borderless velvety Aurora bottom sheet with luminous drag pill.
  */
 @Composable
 fun AetherBottomSheetCard(
@@ -50,84 +46,75 @@ fun AetherBottomSheetCard(
     footerHint: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = AetherShapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(AetherSize.Hairline, AetherThemeTokens.colors.divider),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+            .padding(horizontal = 22.dp, vertical = 18.dp),
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(AetherSpacing.PageMargin),
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 14.dp)
+                .size(width = 40.dp, height = 4.dp)
+                .clip(CircleShape)
+                .background(AetherThemeTokens.colors.accent.copy(alpha = 0.45f)),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(bottom = AetherSpacing.SmMd)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(AetherThemeTokens.colors.divider),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (subtitleMono != null) {
-                        Text(
-                            text = subtitleMono,
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                if (headerActions != null) headerActions()
-                if (onClose != null) {
-                    Spacer(modifier = Modifier.width(AetherSpacing.Sm))
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .clickable(role = Role.Button, onClick = onClose),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_aether_close),
-                            contentDescription = "Close",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(AetherSpacing.Md))
-            content()
-            if (footerHint != null) {
-                Spacer(modifier = Modifier.height(AetherSpacing.SmMd))
-                AetherHairlineDivider()
-                Spacer(modifier = Modifier.height(AetherSpacing.Sm))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = footerHint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.End),
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (subtitleMono != null) {
+                    Text(
+                        text = subtitleMono,
+                        style = AetherThemeTokens.extraTypography.monoSmall,
+                        color = AetherThemeTokens.colors.accent,
+                    )
+                }
             }
+            if (headerActions != null) headerActions()
+            if (onClose != null) {
+                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f))
+                        .clickable(role = Role.Button, onClick = onClose),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_aether_close),
+                        contentDescription = "Close",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(AetherSpacing.Md))
+        content()
+        if (footerHint != null) {
+            Spacer(modifier = Modifier.height(AetherSpacing.SmMd))
+            Text(
+                text = footerHint,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            )
         }
     }
 }
 
-/**
- * Minimal flat modal dialog aligned with Obsidian Ridge surfaces.
- */
 @Composable
 fun AetherDialog(
     title: String,
@@ -139,51 +126,52 @@ fun AetherDialog(
     destructive: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        AetherCard(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(modifier = Modifier.padding(AetherSpacing.Lg)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(24.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(AetherSpacing.Sm))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(AetherSpacing.Lg))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                AetherSecondaryButton(
+                    text = dismissText,
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.height(AetherSpacing.Sm))
-                Text(
-                    text = body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(AetherSpacing.Lg))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm),
-                ) {
-                    AetherSecondaryButton(
-                        text = dismissText,
-                        onClick = onDismiss,
+                if (destructive) {
+                    AetherDestructiveButton(
+                        text = confirmText,
+                        onClick = onConfirm,
                         modifier = Modifier.weight(1f),
                     )
-                    if (destructive) {
-                        AetherDestructiveButton(
-                            text = confirmText,
-                            onClick = onConfirm,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        AetherPrimaryButton(
-                            text = confirmText,
-                            onClick = onConfirm,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                } else {
+                    AetherPrimaryButton(
+                        text = confirmText,
+                        onClick = onConfirm,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
     }
 }
 
-/**
- * Calm empty state used when search returns no matches, folders are empty, or hidden vault is clear.
- */
 @Composable
 fun AetherEmptyState(
     title: String,
@@ -201,9 +189,11 @@ fun AetherEmptyState(
         verticalArrangement = Arrangement.Center,
     ) {
         AetherIconTile(
-            size = 52.dp,
+            size = 56.dp,
+            shape = CircleShape,
             iconRes = iconRes,
-            iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = AetherThemeTokens.colors.accent.copy(alpha = 0.14f),
+            iconTint = AetherThemeTokens.colors.accent,
         )
         Spacer(modifier = Modifier.height(AetherSpacing.Md))
         Text(
@@ -220,7 +210,7 @@ fun AetherEmptyState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(modifier = Modifier.height(AetherSpacing.Md))
+            Spacer(modifier = Modifier.height(AetherSpacing.Lg))
             AetherSecondaryButton(
                 text = actionLabel,
                 onClick = onAction,
