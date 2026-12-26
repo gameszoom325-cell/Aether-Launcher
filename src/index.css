@@ -1,0 +1,436 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Bundled SIL OFL / ITF-FFL Variable & Offline Fonts */
+@font-face {
+  font-family: "Inter";
+  src: url("/assets/fonts/inter.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("/assets/fonts/geist.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Manrope";
+  src: url("/assets/fonts/manrope.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/assets/fonts/dm_sans.ttf") format("truetype");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/assets/fonts/plus_jakarta_sans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/assets/fonts/space_grotesk.ttf") format("truetype");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "General Sans";
+  src: url("/assets/fonts/general_sans.woff2") format("woff2");
+  font-weight: 200 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Satoshi";
+  src: url("/assets/fonts/satoshi.ttf") format("truetype");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Cabinet Grotesk";
+  src: url("/assets/fonts/cabinet_grotesk.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Clash Display";
+  src: url("/assets/fonts/clash_display.ttf") format("truetype");
+  font-weight: 200 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  src: url("/assets/fonts/jetbrains_mono.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/assets/fonts/jetbrains_mono.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("/assets/fonts/red_hat_display_medium.ttf") format("truetype");
+  font-weight: 400 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("/assets/fonts/red_hat_display_semibold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Commissioner";
+  src: url("/assets/fonts/commissioner_regular.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Mono";
+  src: url("/assets/fonts/red_hat_mono_medium.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Outfit";
+  src: url("/assets/fonts/outfit.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sora";
+  src: url("/assets/fonts/sora.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Syne";
+  src: url("/assets/fonts/syne.ttf") format("truetype");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+/* Exact Aether Reference Design Tokens */
+:root {
+  --aether-bg: #F5F7FA;
+  --aether-surface: #FFFFFF;
+  --aether-surface-container: #FFFFFF;
+  --aether-surface-container-high: #EEF2F6;
+  --aether-surface-hover: #E5E9F0;
+  --aether-on-surface: #101214;
+  --aether-on-surface-variant: #667085;
+  --aether-on-surface-disabled: #98A2B3;
+  --aether-border: #E2E8F0;
+  --aether-border-bright: #CBD5E1;
+  --aether-divider: #E2E8F0;
+  --aether-outline: #CBD5E1;
+  --aether-outline-variant: #E2E8F0;
+  --aether-accent: #1D4ED8;
+  --aether-accent-secondary: #2563EB;
+  --aether-accent-subtle: #DBEAFE;
+  --aether-on-primary: #FFFFFF;
+  --aether-success: #22C55E;
+  --aether-warning: #F59E0B;
+  --aether-error: #EF4444;
+  --aether-on-error: #FFFFFF;
+  --aether-shadow: 0 1px 2px rgba(16, 18, 20, 0.05);
+  --aether-cyan: #667085;
+  --aether-indigo: #101214;
+  --aether-violet: #667085;
+  --aether-lavender: #98A2B3;
+  --aether-radius-card: 12px;
+  --aether-radius-control: 8px;
+  --aether-radius-sheet: 16px;
+  --aether-font-display: "Inter", system-ui, sans-serif;
+  --aether-font-body: "Inter", system-ui, sans-serif;
+  --aether-font-clock: "Inter", system-ui, sans-serif;
+  --aether-font-mono: "Source Code Pro", "JetBrains Mono", ui-monospace, monospace;
+  --aether-font-weight: 400;
+  --aether-letter-spacing: -0.01em;
+  --aether-line-height: 1.4;
+  --aether-font-scale: 1;
+  --aether-icon-accent: #101214;
+}
+
+.dark {
+  --aether-bg: #08090B;
+  --aether-surface: #101214;
+  --aether-surface-container: #101214;
+  --aether-surface-container-high: #16191D;
+  --aether-surface-hover: #1D2126;
+  --aether-on-surface: #F5F7FA;
+  --aether-on-surface-variant: #9CA3AF;
+  --aether-on-surface-disabled: #667085;
+  --aether-border: #22252A;
+  --aether-border-bright: #343942;
+  --aether-divider: #22252A;
+  --aether-outline: #343942;
+  --aether-outline-variant: #22252A;
+  --aether-accent: #2563EB;
+  --aether-accent-secondary: #3B82F6;
+  --aether-accent-subtle: #12233D;
+  --aether-on-primary: #FFFFFF;
+  --aether-success: #22C55E;
+  --aether-warning: #F59E0B;
+  --aether-error: #EF4444;
+  --aether-on-error: #FFFFFF;
+  --aether-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --aether-cyan: #9CA3AF;
+  --aether-indigo: #F5F7FA;
+  --aether-violet: #9CA3AF;
+  --aether-lavender: #667085;
+  --aether-icon-accent: #F5F7FA;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  font-family: var(--aether-font-body);
+  font-weight: var(--aether-font-weight);
+  letter-spacing: var(--aether-letter-spacing);
+  line-height: var(--aether-line-height);
+  background-color: var(--aether-bg);
+  color: var(--aether-on-surface);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-aether-display {
+  font-family: var(--aether-font-display);
+}
+.font-aether-body {
+  font-family: var(--aether-font-body);
+}
+.font-aether-clock {
+  font-family: var(--aether-font-clock);
+}
+.font-aether-mono {
+  font-family: var(--aether-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Monochrome Focus Mode filter */
+.aether-monochrome {
+  filter: grayscale(1);
+}
+
+/* Clean hairline container (from uploaded reference) */
+.aether-card {
+  border-radius: 12px;
+  border: 1px solid var(--aether-border);
+  background-color: var(--aether-bg);
+}
+
+/* Widget snap canvas dot matrix (from uploaded reference) */
+.snap-canvas {
+  background-image: radial-gradient(var(--aether-border-bright) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Exact 2px reference range slider */
+input[type="range"].aether-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2px;
+  background: var(--aether-border);
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].aether-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--aether-accent);
+  border: none;
+  cursor: pointer;
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+input[type="range"].aether-slider::-webkit-slider-thumb:active {
+  transform: scale(1.18);
+}
+input[type="range"].aether-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--aether-accent);
+  border: none;
+  cursor: pointer;
+}
+
+/* Reference Motion System */
+@keyframes aether-drawer-expand {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-sheet-slide {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-step-fade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-row-stagger {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aether-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes aether-digit-in {
+  from {
+    opacity: 0.45;
+    transform: translateY(6%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aether-drawer-expand {
+  animation: aether-drawer-expand 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aether-sheet-slide {
+  animation: aether-sheet-slide 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aether-step-fade {
+  animation: aether-step-fade 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.aether-row-stagger {
+  animation: aether-row-stagger 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.aether-fade-up {
+  animation: aether-fade-up 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.aether-scale-in {
+  animation: aether-scale-in 140ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.aether-digit-in {
+  animation: aether-digit-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.aether-app-row {
+  transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), opacity 140ms ease-out;
+  will-change: transform;
+}
+.aether-app-row:active {
+  transform: scale(0.97) translateX(4px);
+  opacity: 0.72;
+}
+
+.aether-widget-node {
+  transition: transform 200ms cubic-bezier(0.175, 0.885, 0.32, 1.1), border-color 140ms ease-out;
+}
+.aether-widget-node:active {
+  transform: scale(0.98);
+}
+
+.aether-profile-morph {
+  transition: opacity 180ms ease-out, transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.aether-alpha-item {
+  transition: transform 120ms cubic-bezier(0.2, 0, 0, 1), color 120ms ease-out;
+}
+.aether-alpha-item[data-active="true"] {
+  transform: scale(1.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aether-drawer-expand,
+  .aether-sheet-slide,
+  .aether-step-fade,
+  .aether-row-stagger,
+  .aether-fade-up,
+  .aether-scale-in,
+  .aether-digit-in,
+  .aether-app-row,
+  .aether-widget-node,
+  .aether-profile-morph,
+  .aether-alpha-item {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Custom ultra-thin scrollbars */
+.aether-scroll::-webkit-scrollbar {
+  width: 3px;
+  height: 3px;
+}
+.aether-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.aether-scroll::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.22);
+  border-radius: 9999px;
+}
+.aether-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.aether-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

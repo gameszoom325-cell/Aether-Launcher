@@ -1,109 +1,60 @@
-# Aether Launcher
+# Aether Launcher (React Web Edition)
 
-Calm, one-handed, open-source Android launcher engineered for **fast startup**, **low RAM usage**, **smooth 60–120Hz scrolling**, **deep personalization**, and **zero tracking**.
+A clean, one-handed, local-first launcher rewritten from the original Android (Kotlin / Jetpack Compose) **Aether Launcher** into a **React + Vite + TypeScript + Tailwind CSS** web application.
 
-> [!NOTE]
-> **Status:** **`v1.0.0` — Stable Release** (`versionCode = 4`, `app.aether.launcher`).
-> Supports **Android 10+ (`minSdk = 29`)** through **`targetSdk = 36` / `compileSdk = 37.1`**.
+## Features
 
----
+- **One-Handed Home Screen** — Configurable clock (`Inline`, `Stacked`, `Minimal`, scale, date formats), List or Grid favorites (3–5 columns), icon sizing and spacing, drag/arrow reordering, folders, optional widget strip, gestures, Add Shortcut picker, context actions, rename dialog, and bottom dock.
+- **App Drawer** — Independent wallpaper, List/Grid toggle, sorting (`A–Z`, `Recent`, `Z–A`), Recent & Favorites sections, wave-magnified A–Z rail with floating letter indicator, Hidden Apps Vault, and work profile labels.
+- **Instant Search & Quick Calc** — Unicode-normalized fuzzy search with Damerau-Levenshtein typo tolerance, safe recursive-descent arithmetic evaluator with tap-to-copy, recent search history, and Settings shortcuts.
+- **Folders & App Management** — Create, rename, delete, add, remove, and reorder apps inside folders; `Squircle`, `Pill`, and `Minimal` styles; `2×2 Grid`, `Stack`, and `Letter` previews; custom app labels; hide/unhide vault; and home pinning.
+- **Widgets Hub** — Device Pulse (live browser Battery API when supported), circular ticking Focus Timer (`5m` / `15m` / `25m`), mini calendar, and quick access shortcuts.
+- **Settings Studio**
+  - *Home & Drawer* layout customization
+  - *Wallpapers & Appearance* with presets, image upload, thumbnail library, HSV dominant accent extraction, blur/dim/opacity/scrim/vignette/shadow, separate Home & Drawer wallpapers, and full-screen live preview
+  - *Fonts & Typography* with all 14 bundled offline font families, 11 on-demand Google Fonts, custom `.TTF/.OTF/.WOFF2` local import, rename, delete guard, weight selector, global/clock-only scope, and live preview modal
+  - *Icons & Packs* with Monochrome/Adaptive styles, Squircle/Circle/Sharp masks, built-in icon packs, per-app icon override picker, and label scale
+  - *Theme & Colors* (`Dark` / `Light` / `System`, Aurora Blue / Cyber Cyan / Electric Violet / Soft Lavender, Match wallpaper colors, Obsidian Neutral / Swiss Paper)
+  - *Visual Effects* with 6 independent effect toggles plus reduce animations
+  - *Gestures* (7 triggers × 9 actions + app picker + haptic feedback toggle)
+  - *Backup & Restore* with versioned JSON export/import, bounds clamping, validation, onboarding replay, and reset to defaults
+  - *About & Diagnostics* (tap About header 7 times to unlock runtime diagnostics)
 
-## Key Features
-
-- **One-Handed Home Screen** — Configurable hero clock (`Inline`, `Stacked`, `Minimal`), adjustable clock size (`75%–140%`), date display formats (`Short`, `Full`, `Numeric`, `Hidden`), `List` or `3–5` column `Grid` layouts, adjustable icon size/spacing, label visibility, custom icon labels, optional compact widget strip (`Hidden`, `Above Apps`, `Bottom Bar`), and drag-to-reorder favorites.
-- **Alphabet-Rail App Drawer** — Fast `List` or `3–5` column `Grid`, sort modes (`A–Z`, `Recent`, `Z–A`), optional Recent & Favorites sections, wave-magnified A–Z touch rail with haptic ticks, floating letter indicator, Hidden Apps Vault, and multi-profile / Work Profile support via `LauncherApps`.
-- **Instant In-Memory Search** — Unicode-normalized fuzzy ranking (ASCII fast path, zero SQLite per keystroke), pure-Kotlin Quick Calc, local recent search history (max 8), and Settings shortcuts.
-- **Folders & App Management** — Bottom-anchored folder sheet with create, rename, delete, add/remove, **reorder apps inside folders**, customizable folder appearance (`Squircle`, `Pill`, `Minimal`), real folder icon previews (`2×2 Grid`, `Stack`, `Letter`), plus a dedicated **App Management** screen for restoring hidden apps, pinning favorites, and custom app labels.
-- **Real Android Icon Pack Support** — Detects installed ADW, Nova, Apex, and Lawnchair compatible icon packs via `appfilter.xml`, shows live icon previews, applies packs globally, supports **individual per-app icon overrides**, and offers one-tap reset to defaults.
-- **Fonts & Typography Studio** — **Browse / Installed / Custom** tabs with 14 bundled OFL/ITF-FFL fonts (real OpenType variable weight axes for `Regular`, `Medium`, `SemiBold`, `Bold`), 12 on-demand downloadable SIL OFL 1.1 Google Fonts with progress & retry, custom `.TTF`/`.OTF` importing via `OpenDocument`, rename dialog, active-font delete guard, global or clock-only scope, and a 6-element live preview modal.
-- **Wallpapers & Appearance Gallery** — **My Wallpapers** library (`360 px` cached JPEG thumbnails + legacy migration), **Recent Wallpapers**, separate **Home Screen** & **App Drawer** configs, native Android **Photo Picker** (JPG, JPEG, PNG, WebP — **zero storage permissions**), full-screen preview with **Apply to Home / Drawer / Both**, `Center Crop`/`Fit`/`Fill Width`, pinch-to-zoom & drag-to-pan, double-tap center, `Dim`/`Blur` (GPU `Modifier.blur` on Android 12+)/`Opacity`/overlay tint sliders, and automatic vibrancy-weighted HSV accent color extraction.
-- **Themes & Visual Effects** — Midnight Navy (Dark) & Polar Mist (Light) themes with dynamic accent palettes, **Match wallpaper colors**, and independent toggleable effects (star particles, twinkling, glow halos, clock animations, list animations, ambient wash).
-- **Gestures & Haptics** — Dedicated **Gestures** studio with explicit action pickers for `Swipe up`, `Swipe down`, `Double tap`, `Swipe right`, `Pinch in`, `Long press`, and `Two-finger tap` (`Open Drawer`, `Notifications`, `Quick Settings`, `Search`, `Widgets`, `Settings`, `Launch selected app`), plus 32 dp top/bottom edge guards to avoid system gesture conflicts.
-- **Safe Backup & Restore** — Versioned local JSON snapshots via Android SAF covering settings, fonts, icon packs/overrides, custom labels, home layout, folders, gestures, and wallpaper preferences. Validates bounds/NaN safely and **always requires user confirmation** before overwriting existing settings.
-
----
-
-## Permissions & Privacy
-
-| Permission | Purpose |
-|---|---|
-| `QUERY_ALL_PACKAGES` | Required by Android launchers to list installed launchable apps and detect icon packs |
-| `INTERNET` | Declared **strictly** for user-initiated HTTPS downloads of Google Fonts / OFL typefaces (zero telemetry, zero tracking, zero background traffic) |
-| `BIND_NOTIFICATION_LISTENER_SERVICE` | Optional user-granted service for in-memory notification dots only (never persisted) |
-
-**Zero storage permissions** (wallpapers use Android Photo Picker / SAF; custom fonts and backups use Android `OpenDocument` / `CreateDocument`).
-
----
-
-## Design Previews (Stitch UI Reference)
-
-| Home Screen | App Drawer | Search & Quick Calc | Folder View |
-|---|---|---|---|
-| ![Home Screen](screenshots/home_screen.png) | ![App Drawer](screenshots/app_drawer.png) | ![Search](screenshots/search.png) | ![Folder View](screenshots/folder_view.png) |
-
-| Widgets | Settings | Theme Picker | Icon Pack Manager |
-|---|---|---|---|
-| ![Widgets](screenshots/widgets.png) | ![Settings](screenshots/settings.png) | ![Theme Picker](screenshots/theme_picker.png) | ![Icon Pack Manager](screenshots/icon_pack_manager.png) |
-
----
-
-## Installation
-
-1. Download the latest release APK (`Aether-Launcher-v1.0.0-release.apk` or `Aether-Launcher-v1.0.0-release-unsigned.apk` / debug APK) from the [GitHub Releases](https://github.com/gameszoom325-cell/Aether-Launcher/releases) page.
-2. Install on **Android 10+ (API 29+)**.
-3. Open **Aether** → follow the onboarding prompt to set **Aether** as your default home app (`ROLE_HOME`).
-4. Optionally verify integrity using the attached `SHA256SUMS.txt`.
-
----
-
-## Building Locally
-
-See [docs/build.md](docs/build.md) for SDK setup and release signing instructions.
+## Running Locally
 
 ```bash
-# Run pure-JVM unit tests
-./gradlew :core:domain:test
-
-# Run Android lint checks
-./gradlew :app:lintDebug
-
-# Build debug APK
-./gradlew assembleDebug
-
-# Build R8-optimized release APK & AAB (unsigned unless signing env vars are set)
-./gradlew assembleRelease bundleRelease
+npm install
+npm run dev
 ```
 
----
+The dev server starts on `http://localhost:3000`.
 
-## Version & Compatibility
+To build for production:
 
-- **Current Version:** `1.0.0` (`versionCode = 4`)
-- **Application ID:** `app.aether.launcher`
-- **Minimum Android:** Android 10 (API 29)
-- **Target / Compile SDK:** `targetSdk = 36`, `compileSdk = 37` (`minorApiLevel = 1`)
-- **Optimization:** R8 full mode + resource shrinking, Compose stability config, bounded LRU caches, `onTrimMemory` trimming
+```bash
+npm run build
+npm run preview
+```
 
----
+## Web Adaptations & Limitations
 
-## Known Limitations
+Because web browsers cannot act as the OS home screen or launch native Android packages:
 
-- **Hardware live wallpaper blur:** Uses Compose `Modifier.blur`, supported natively on **Android 12+ (API 31+)**; gracefully becomes a no-op on Android 10–11.
-- **Quick Settings expansion:** Uses `StatusBarManager.expandSettingsPanel` where permitted by the OS/OEM, falling back safely to the notification shade.
-- **Unsigned CI/local release builds:** Configure `AETHER_KEYSTORE_BASE64`, `AETHER_KEYSTORE_PASSWORD`, `AETHER_KEY_ALIAS`, and `AETHER_KEY_PASSWORD` secrets in GitHub Actions (or local `keystore.properties`) to produce signed APKs/AABs.
-- **Physical device QA:** Release artifacts are verified via automated JVM unit tests, Android lint, R8 release compilation, and `aapt2` inspection; on-device manual verification is recommended on target hardware before broad distribution.
+- **App catalog & launching** use a curated set of 24 sample apps; tapping an app logs usage stats, clears its notification dot, and shows a launch toast (except Aether Settings and Calendar, which open the in-app Settings Studio and Widgets Hub).
+- **Persistence** uses browser `localStorage` (`aether_launcher_state_v1`) instead of Android Room/DataStore. Very large uploaded wallpapers may be constrained by browser storage quotas.
+- **Icon packs** include built-in vector styles (`Aurora Line`, `Slate Mono`, `Iris Duotone`) powered by Lucide icons instead of third-party Android APK icon packs.
+- **Battery & haptics** use the browser Battery Status and Vibration APIs where supported, falling back cleanly otherwise.
+- **Custom fonts** are registered locally via the CSS `FontFace` API.
 
----
+## Architecture
 
-## Documentation & Links
-
-- [Architecture](docs/architecture.md)
-- [Performance & Profiling Notes](docs/performance.md)
-- [Build & Release Guide](docs/build.md)
-- [Changelog](CHANGELOG.md)
-- [Release Notes (v1.0.0)](docs/release-notes/v1.0.0.md)
-- [Contributing Guide](CONTRIBUTING.md)
+- `src/models/types.ts` — Core types, font catalogs, accent palettes, defaults, and constants
+- `src/domain/` — `fuzzySearch.ts`, `quickCalc.ts`, `textNormalizer.ts`, `backupCodec.ts`
+- `src/state/` — `launcherStore.tsx` (React Context + `localStorage` persistence) and `colorExtract.ts`
+- `src/components/` — `AppIcon.tsx`, `WallpaperLayer.tsx`, `AmbientEffects.tsx`, `ClockDisplay.tsx`, `UiPrimitives.tsx`
+- `src/screens/` — `OnboardingScreen`, `HomeScreen`, `AppDrawerScreen`, `SearchScreen`, `WidgetsScreen`, `FolderBottomSheet`, `SettingsScreen`, and `settings/*` panes
+- `public/assets/` — Bundled fonts and wallpaper assets
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). Copyright © 2026 Ayush Singh.
+MIT License. Bundled font licenses are preserved in `docs/fonts/`.
