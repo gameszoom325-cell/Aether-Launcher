@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aether.core.data.AppCatalogRepository
 import app.aether.core.data.PreferencesRepository
+import app.aether.core.domain.apps.AppCategorizer
 import app.aether.core.model.AppEntry
 import app.aether.core.model.DrawerLayoutMode
 import app.aether.core.model.DrawerSortMode
@@ -75,6 +76,8 @@ class DrawerViewModel @Inject constructor(
                 sortMode = it.drawerSortMode,
                 showRecent = it.drawerShowRecentSection,
                 showFavorites = it.drawerShowFavoritesSection,
+                showCategories = it.drawerShowCategories,
+                customOrder = it.drawerCustomOrder,
             )
         }
         .distinctUntilChanged()
@@ -83,22 +86,38 @@ class DrawerViewModel @Inject constructor(
         val sortMode: DrawerSortMode,
         val showRecent: Boolean,
         val showFavorites: Boolean,
+        val showCategories: Boolean,
+        val customOrder: List<String>,
     )
 
-    // Precompute sorted/grouped sections off Main strictly when apps/sort/section toggles change.
+    // Precompute sorted/grouped sections off Main strictly when apps/usage/sort/section toggles change.
     private val groupedData = combine(
         appCatalogRepository.allApps,
         appCatalogRepository.recentApps,
         appCatalogRepository.drawerPinned,
+        appCatalogRepository.usageStats,
         drawerOptionsFlow,
-    ) { all, recent, pinned, opts ->
+    ) { all, recent, pinned, usageStats, opts ->
         val visible = all.filter { !it.isHidden }
         val hidden = all.filter { it.isHidden }
 
+        val customRankMap = if (opts.sortMode == DrawerSortMode.CUSTOM && opts.customOrder.isNotEmpty()) {
+            opts.customOrder.withIndex().associate { (i, key) -> key to i }
+        } else emptyMap()
+
         val sortedVisible = when (opts.sortMode) {
-            DrawerSortMode.ALPHABETICAL -> visible.sortedBy { it.normalizedLabel }
-            DrawerSortMode.REVERSE_ALPHA -> visible.sortedByDescending { it.normalizedLabel }
+            DrawerSortMode.ALPHABETICAL -> visible.sortedBy { it.displayLabel.lowercase() }
+            DrawerSortMode.REVERSE_ALPHA -> visible.sortedByDescending { it.displayLabel.lowercase() }
             DrawerSortMode.RECENTLY_UPDATED -> visible.sortedByDescending { it.lastUpdatedMs }
+            DrawerSortMode.RECENTLY_USED -> visible.sortedWith(
+                compareByDescending<AppEntry> { usageStats[it.key]?.lastLaunchedMs ?: 0L }
+                    .thenByDescending { usageStats[it.key]?.launchCount ?: 0 }
+                    .thenBy { it.displayLabel.lowercase() },
+            )
+            DrawerSortMode.CUSTOM -> visible.sortedWith(
+                compareBy<AppEntry> { customRankMap[it.key] ?: Int.MAX_VALUE }
+                    .thenBy { it.displayLabel.lowercase() },
+            )
         }
 
         val recentInstalled = visible
@@ -106,36 +125,58 @@ class DrawerViewModel @Inject constructor(
             .sortedByDescending { it.lastUpdatedMs }
             .take(4)
 
-        val cleanPinned = pinned.filter { !it.isHidden }
+        val cleanPinned = pinned.filter { !it.isHidden }.distinctBy { it.key }
 
         val sections: List<DrawerSection>
         val indexMap = linkedMapOf<String, Int>()
-        if (opts.sortMode == DrawerSortMode.RECENTLY_UPDATED) {
-            sections = if (sortedVisible.isEmpty()) emptyList()
-            else listOf(DrawerSection(letter = "Recent", apps = sortedVisible.toImmutableList()))
-        } else {
-            val comparator = if (opts.sortMode == DrawerSortMode.REVERSE_ALPHA) {
-                compareBy<String> { if (it == "#") 1 else 0 }.thenByDescending { it }
-            } else {
-                compareBy<String> { if (it == "#") 1 else 0 }.thenBy { it }
-            }
-            val grouped = sortedVisible
-                .groupBy { app ->
-                    val ch = app.displayLabel.trim().firstOrNull()?.uppercaseChar() ?: '#'
-                    if (ch in 'A'..'Z') ch.toString() else "#"
+        val showAlphaRail: Boolean
+        when {
+            opts.showCategories && opts.sortMode != DrawerSortMode.CUSTOM -> {
+                sections = AppCategorizer.groupByCategory(sortedVisible).map { (cat, list) ->
+                    DrawerSection(letter = cat, apps = list.toImmutableList())
                 }
-                .toSortedMap(comparator)
-
-            sections = grouped.map { (letter, list) ->
-                DrawerSection(letter = letter, apps = list.toImmutableList())
+                showAlphaRail = false
             }
+            opts.sortMode == DrawerSortMode.RECENTLY_UPDATED -> {
+                sections = if (sortedVisible.isEmpty()) emptyList()
+                else listOf(DrawerSection(letter = "Recently Installed / Updated", apps = sortedVisible.toImmutableList()))
+                showAlphaRail = false
+            }
+            opts.sortMode == DrawerSortMode.RECENTLY_USED -> {
+                sections = if (sortedVisible.isEmpty()) emptyList()
+                else listOf(DrawerSection(letter = "Most & Recently Used", apps = sortedVisible.toImmutableList()))
+                showAlphaRail = false
+            }
+            opts.sortMode == DrawerSortMode.CUSTOM -> {
+                sections = if (sortedVisible.isEmpty()) emptyList()
+                else listOf(DrawerSection(letter = "Custom Order", apps = sortedVisible.toImmutableList()))
+                showAlphaRail = false
+            }
+            else -> {
+                val comparator = if (opts.sortMode == DrawerSortMode.REVERSE_ALPHA) {
+                    compareBy<String> { if (it == "#") 1 else 0 }.thenByDescending { it }
+                } else {
+                    compareBy<String> { if (it == "#") 1 else 0 }.thenBy { it }
+                }
+                val grouped = sortedVisible
+                    .groupBy { app ->
+                        val ch = app.displayLabel.trim().firstOrNull()?.uppercaseChar() ?: '#'
+                        if (ch in 'A'..'Z') ch.toString() else "#"
+                    }
+                    .toSortedMap(comparator)
 
-            var cursor = 0
-            if (opts.showRecent && (recent.isNotEmpty() || recentInstalled.isNotEmpty())) cursor += 2
-            if (opts.showFavorites && cleanPinned.isNotEmpty()) cursor += 1 + cleanPinned.size
-            for (section in sections) {
-                indexMap[section.letter] = cursor
-                cursor += 1 + section.apps.size
+                sections = grouped.map { (letter, list) ->
+                    DrawerSection(letter = letter, apps = list.toImmutableList())
+                }
+
+                var cursor = 0
+                if (opts.showRecent && (recent.isNotEmpty() || recentInstalled.isNotEmpty())) cursor += 2
+                if (opts.showFavorites && cleanPinned.isNotEmpty()) cursor += 1 + cleanPinned.size
+                for (section in sections) {
+                    indexMap[section.letter] = cursor
+                    cursor += 1 + section.apps.size
+                }
+                showAlphaRail = true
             }
         }
 
@@ -146,8 +187,7 @@ class DrawerViewModel @Inject constructor(
             sortedVisible = sortedVisible.toImmutableList(),
             sections = sections.toImmutableList(),
             indexByLetter = indexMap.toImmutableMap(),
-            railLetters = if (opts.sortMode == DrawerSortMode.RECENTLY_UPDATED) persistentListOf()
-            else sections.map { it.letter }.toImmutableList(),
+            railLetters = if (showAlphaRail) sections.map { it.letter }.toImmutableList() else persistentListOf(),
             hidden = hidden.toImmutableList(),
             totalVisible = visible.size,
         )
@@ -265,6 +305,30 @@ class DrawerViewModel @Inject constructor(
         viewModelScope.launch {
             val rank = if (app.isPinnedDrawer) -1 else uiState.value.pinnedApps.size
             appCatalogRepository.setDrawerPin(app.key, pinned = !app.isPinnedDrawer, rank = rank)
+        }
+    }
+
+    fun moveDrawerFavorite(appKey: String, delta: Int) {
+        val current = uiState.value.pinnedApps.map { it.key }.toMutableList()
+        val idx = current.indexOf(appKey)
+        val target = idx + delta
+        if (idx < 0 || target !in current.indices) return
+        val item = current.removeAt(idx)
+        current.add(target, item)
+        viewModelScope.launch {
+            appCatalogRepository.reorderDrawerFavorites(current)
+        }
+    }
+
+    fun moveCustomApp(appKey: String, delta: Int) {
+        val current = uiState.value.sortedVisibleApps.map { it.key }.toMutableList()
+        val idx = current.indexOf(appKey)
+        val target = idx + delta
+        if (idx < 0 || target !in current.indices) return
+        val item = current.removeAt(idx)
+        current.add(target, item)
+        viewModelScope.launch {
+            preferencesRepository.setDrawerCustomOrder(current)
         }
     }
 

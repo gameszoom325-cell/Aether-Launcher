@@ -221,4 +221,76 @@ class BackupCodecTest {
         assertEquals(1.40f, sanitized.homeClockScale)
         assertEquals(mapOf("good" to "pkg:ic_ok"), sanitized.iconOverrides)
     }
+
+    @Test
+    fun roundTripsPhase10GestureAndAnimationPreferences() {
+        val original = AetherBackup(
+            schemaVersion = 1,
+            appVersion = "1.0.0",
+            exportedAtIso = "2026-12-26T08:50:00Z",
+            preferences = LauncherPreferences(
+                gesturesEnabled = false,
+                animationIntensity = app.aether.core.model.AnimationIntensity.SUBTLE,
+                hapticGesturesEnabled = false,
+            ),
+            gestures = listOf(
+                GestureBinding(GestureTrigger.SWIPE_LEFT, GestureActionType.OPEN_WIDGETS),
+                GestureBinding(GestureTrigger.TWO_FINGER_TAP, GestureActionType.OPEN_QUICK_SETTINGS),
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(original)) as BackupCodec.DecodeResult.Success
+        assertEquals(false, decoded.backup.preferences.gesturesEnabled)
+        assertEquals(app.aether.core.model.AnimationIntensity.SUBTLE, decoded.backup.preferences.animationIntensity)
+        assertEquals(false, decoded.backup.preferences.hapticGesturesEnabled)
+        assertEquals(2, decoded.backup.gestures.size)
+        assertEquals(GestureTrigger.SWIPE_LEFT, decoded.backup.gestures[0].trigger)
+
+        val legacy = """{"schemaVersion":1,"appVersion":"0.1.0","exportedAtIso":"2026-12-20T00:00:00Z"}"""
+        val legacyPrefs = (BackupCodec.decode(legacy) as BackupCodec.DecodeResult.Success).backup.preferences
+        assertEquals(true, legacyPrefs.gesturesEnabled)
+        assertEquals(app.aether.core.model.AnimationIntensity.SMOOTH, legacyPrefs.animationIntensity)
+    }
+
+    @Test
+    fun roundTripsAndSanitizesPhase11AppOrganization() {
+        val original = AetherBackup(
+            schemaVersion = 1,
+            appVersion = "1.0.0",
+            exportedAtIso = "2026-12-26T09:00:00Z",
+            preferences = LauncherPreferences(
+                drawerSortMode = app.aether.core.model.DrawerSortMode.CUSTOM,
+                drawerLabelScale = 1.2f,
+                drawerSectionSpacingDp = 22,
+                drawerShowCategories = true,
+                drawerCustomOrder = listOf("a/.M#0", "b/.M#0"),
+            ),
+            folders = listOf(
+                BackupFolder(title = "Work", homeRank = 0, itemKeys = listOf("a/.M#0", "a/.M#0", "b/.M#0")),
+            ),
+        )
+        val decoded = BackupCodec.decode(BackupCodec.encode(original)) as BackupCodec.DecodeResult.Success
+        assertEquals(app.aether.core.model.DrawerSortMode.CUSTOM, decoded.backup.preferences.drawerSortMode)
+        assertEquals(1.2f, decoded.backup.preferences.drawerLabelScale)
+        assertEquals(22, decoded.backup.preferences.drawerSectionSpacingDp)
+        assertEquals(true, decoded.backup.preferences.drawerShowCategories)
+        assertEquals(listOf("a/.M#0", "b/.M#0"), decoded.backup.preferences.drawerCustomOrder)
+        assertEquals(listOf("a/.M#0", "b/.M#0"), decoded.backup.folders[0].itemKeys)
+
+        val bad = """
+            {
+              "schemaVersion": 1,
+              "appVersion": "1.0.0",
+              "exportedAtIso": "2026-12-26T09:00:00Z",
+              "preferences": {
+                "drawerLabelScale": 9.0,
+                "drawerSectionSpacingDp": 99,
+                "drawerCustomOrder": ["x", " ", "x", "y"]
+              }
+            }
+        """.trimIndent()
+        val sanitized = (BackupCodec.decode(bad) as BackupCodec.DecodeResult.Success).backup.preferences
+        assertEquals(1.35f, sanitized.drawerLabelScale)
+        assertEquals(28, sanitized.drawerSectionSpacingDp)
+        assertEquals(listOf("x", "y"), sanitized.drawerCustomOrder)
+    }
 }

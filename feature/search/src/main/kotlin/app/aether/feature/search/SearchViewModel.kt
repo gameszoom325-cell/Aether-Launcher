@@ -33,6 +33,7 @@ data class SearchUiState(
     val settingMatches: ImmutableList<SearchResult.SettingShortcut> = persistentListOf(),
     val recentApps: ImmutableList<AppEntry> = persistentListOf(),
     val recentQueries: ImmutableList<String> = persistentListOf(),
+    val hapticGesturesEnabled: Boolean = true,
 )
 
 private data class IndexedSettingShortcut(
@@ -42,7 +43,7 @@ private data class IndexedSettingShortcut(
 
 private val BUILTIN_SETTING_SHORTCUTS = listOf(
     SearchResult.SettingShortcut("settings_hub", "Settings", "Preferences & system", "settings", 400),
-    SearchResult.SettingShortcut("settings_theme", "Theme & Colors", "Aurora Dark · Polar Mist", "settings", 380),
+    SearchResult.SettingShortcut("settings_theme", "Theme & Colors", "OLED Dark · Swiss Light", "settings", 380),
     SearchResult.SettingShortcut("settings_gestures", "Gesture Settings", "Swipe, double tap, pinch", "settings", 380),
     SearchResult.SettingShortcut("settings_wallpaper", "Wallpapers", "Separate Home & Drawer · gallery", "settings", 385),
     SearchResult.SettingShortcut("settings_fonts", "Fonts", "Google Fonts, Fontshare & TTF/OTF", "settings", 382),
@@ -60,8 +61,8 @@ class SearchViewModel @Inject constructor(
 
     private val queryFlow = MutableStateFlow("")
 
-    private val recentQueriesFlow = preferencesRepository.preferences
-        .map { it.recentSearchQueries.toImmutableList() }
+    private val searchPrefsFlow = preferencesRepository.preferences
+        .map { it.recentSearchQueries.toImmutableList() to it.hapticGesturesEnabled }
         .distinctUntilChanged()
 
     private val searchResultsFlow = combine(
@@ -101,13 +102,14 @@ class SearchViewModel @Inject constructor(
         queryFlow,
         searchResultsFlow,
         appCatalogRepository.recentApps,
-        recentQueriesFlow,
-    ) { query, hits, recent, recentQueries ->
+        searchPrefsFlow,
+    ) { query, hits, recent, (recentQueries, hapticsEnabled) ->
         if (query.isBlank()) {
             SearchUiState(
                 query = query,
                 recentApps = recent.toImmutableList(),
                 recentQueries = recentQueries,
+                hapticGesturesEnabled = hapticsEnabled,
             )
         } else {
             SearchUiState(
@@ -117,6 +119,7 @@ class SearchViewModel @Inject constructor(
                 settingMatches = hits.settingMatches,
                 recentApps = recent.toImmutableList(),
                 recentQueries = recentQueries,
+                hapticGesturesEnabled = hapticsEnabled,
             )
         }
     }.stateIn(

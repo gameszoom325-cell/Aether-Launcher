@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -57,11 +57,15 @@ import app.aether.core.designsystem.component.AetherTopBar
 import app.aether.core.designsystem.theme.AetherColors
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
+import app.aether.core.data.GestureRepository
+import app.aether.core.designsystem.effects.rememberSystemAnimatorScale
 import app.aether.core.model.AccentPalette
+import app.aether.core.model.AnimationIntensity
 import app.aether.core.model.GestureActionType
 import app.aether.core.model.GestureTrigger
 import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
+import androidx.compose.runtime.mutableStateMapOf
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -84,22 +88,16 @@ internal fun ThemePickerPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            // Open luminous Aurora palette preview wash (zero box border)
+            // Clean Swiss OLED live palette preview card
             val isDark = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
+            val previewShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                AetherThemeTokens.colors.accent.copy(alpha = if (isDark) 0.24f else 0.16f),
-                                AetherThemeTokens.colors.violet.copy(alpha = if (isDark) 0.20f else 0.12f),
-                                AetherThemeTokens.colors.cyan.copy(alpha = if (isDark) 0.16f else 0.10f),
-                            ),
-                        ),
-                    )
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                    .clip(previewShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, AetherThemeTokens.colors.divider, previewShape)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -108,10 +106,10 @@ internal fun ThemePickerPane(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "LIVE PALETTE",
+                            text = "ACTIVE PALETTE",
                             style = AetherThemeTokens.extraTypography.monoSmall.copy(
                                 fontSize = 10.sp,
-                                letterSpacing = 1.6.sp,
+                                letterSpacing = 1.4.sp,
                             ),
                             color = AetherThemeTokens.colors.accent,
                         )
@@ -121,16 +119,16 @@ internal fun ThemePickerPane(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = if (isDark) "Midnight Navy · Aurora Dark" else "Polar Mist · Daylight Light",
+                            text = if (isDark) "Obsidian OLED · #08090B" else "Swiss Paper · #FAFAFA",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(AetherThemeTokens.colors.accentBrush),
+                            .background(AetherThemeTokens.colors.accent),
                     )
                 }
             }
@@ -140,7 +138,7 @@ internal fun ThemePickerPane(
             Spacer(modifier = Modifier.height(6.dp))
             val polarities = ThemePolarity.entries
             AetherSegmentedControl(
-                options = persistentListOf("Aurora Dark", "Polar Light", "System"),
+                options = persistentListOf("OLED Dark", "Swiss Light", "System"),
                 selectedIndex = polarities.indexOf(state.prefs.themePolarity).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setThemePolarity(polarities[idx]) },
             )
@@ -175,14 +173,14 @@ internal fun ThemePickerPane(
             AetherHairlineDivider()
             Spacer(modifier = Modifier.height(10.dp))
 
-            AetherSectionHeader(title = "Manual Aurora Accent")
+            AetherSectionHeader(title = "Accent Color")
             palettes.forEachIndexed { idx, palette ->
                 val selected = !state.prefs.useWallpaperAccent && state.prefs.accentPalette == palette
                 val swatch = when (palette) {
-                    AccentPalette.AURORA_BLUE -> AetherColors.ElectricBlue
-                    AccentPalette.CYBER_CYAN -> AetherColors.CyberCyan
-                    AccentPalette.ELECTRIC_VIOLET -> AetherColors.Violet
-                    AccentPalette.SOFT_LAVENDER -> AetherColors.Lavender
+                    AccentPalette.AURORA_BLUE -> AetherColors.Cobalt
+                    AccentPalette.CYBER_CYAN -> if (isDark) Color(0xFF0EA5E9) else Color(0xFF0284C7)
+                    AccentPalette.ELECTRIC_VIOLET -> if (isDark) Color(0xFF71717A) else Color(0xFF18181B)
+                    AccentPalette.SOFT_LAVENDER -> if (isDark) Color(0xFF10B981) else Color(0xFF059669)
                 }
                 AetherSettingsRow(
                     title = palette.displayName,
@@ -199,7 +197,7 @@ internal fun ThemePickerPane(
                             ) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     if (selected) {
-                                        drawCircle(color = swatch.copy(alpha = 0.28f), radius = size.minDimension / 2f)
+                                        drawCircle(color = swatch.copy(alpha = 0.24f), radius = size.minDimension / 2f)
                                     }
                                     drawCircle(color = swatch, radius = size.minDimension * 0.34f)
                                 }
@@ -224,10 +222,10 @@ internal fun ThemePickerPane(
 
             AetherSectionHeader(title = "Surface Style")
             AetherSettingsRow(
-                title = "Midnight Navy",
-                subtitle = "#060A18 · Deep indigo & violet depth",
-                leadingIconRes = DsR.drawable.ic_aether_settings,
-                leadingTint = AetherColors.Indigo,
+                title = "Obsidian OLED",
+                subtitle = "#08090B · True dark architectural canvas",
+                leadingIconRes = DsR.drawable.ic_aether_layers,
+                leadingTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = { viewModel.setSurfaceTheme(SurfaceTheme.OBSIDIAN_NEUTRAL) },
                 trailingContent = {
                     if (state.prefs.surfaceTheme == SurfaceTheme.OBSIDIAN_NEUTRAL) {
@@ -242,10 +240,10 @@ internal fun ThemePickerPane(
             )
             AetherHairlineDivider()
             AetherSettingsRow(
-                title = "Polar Mist",
-                subtitle = "#F3F6FF · Crisp periwinkle daylight tint",
-                leadingIconRes = DsR.drawable.ic_aether_settings,
-                leadingTint = AetherColors.CyberCyan,
+                title = "Swiss Paper",
+                subtitle = "#FAFAFA · Crisp daylight editorial canvas",
+                leadingIconRes = DsR.drawable.ic_aether_sun,
+                leadingTint = MaterialTheme.colorScheme.onSurfaceVariant,
                 onClick = { viewModel.setSurfaceTheme(SurfaceTheme.SWISS_PAPER) },
                 trailingContent = {
                     if (state.prefs.surfaceTheme == SurfaceTheme.SWISS_PAPER) {
@@ -284,12 +282,14 @@ internal fun GestureSettingsPane(
     val allTriggers = GestureTrigger.entries
     val bindingMap = remember(state.gestures) { state.gestures.associateBy { it.trigger } }
     val appLabelMap = remember(state.allApps) { state.allApps.associate { it.key to it.displayLabel } }
+    val rememberedActions = remember { mutableStateMapOf<GestureTrigger, Pair<GestureActionType, String?>>() }
+    val systemAnimatorScale = rememberSystemAnimatorScale()
     var editingTrigger by remember { mutableStateOf<GestureTrigger?>(null) }
     var pickingAppForTrigger by remember { mutableStateOf<GestureTrigger?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AetherTopBar(
-            title = "Gestures",
+            title = "Gestures & Interaction",
             onBack = onBack,
             trailingAction = {
                 Text(
@@ -309,26 +309,43 @@ internal fun GestureSettingsPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            AetherSectionHeader(title = "Home Screen Gestures", trailingMono = "${allTriggers.size} triggers")
+            AetherSettingsRow(
+                title = "Enable home gestures",
+                subtitle = if (state.prefs.gesturesEnabled) {
+                    "Canvas swipes and multi-finger shortcuts active."
+                } else {
+                    "Paused — buttons, dock, and TalkBack actions remain active."
+                },
+                trailingContent = {
+                    AetherSwitch(
+                        checked = state.prefs.gesturesEnabled,
+                        onCheckedChange = viewModel::setGesturesEnabled,
+                    )
+                },
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(14.dp))
+
+            AetherSectionHeader(
+                title = "Home Screen Gestures",
+                trailingMono = "${allTriggers.size} triggers",
+            )
             Text(
-                text = "Tap any gesture to choose its exact action. Top and bottom 32 dp edges remain reserved for Android system navigation.",
+                text = "Tap a row to pick its exact action, or toggle it off individually. Top/bottom 32 dp and left/right 36 dp edges stay reserved for Android system navigation & Back gestures.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             )
             allTriggers.forEachIndexed { idx, trigger ->
                 val binding = bindingMap[trigger]
-                val action = binding?.actionType ?: when (trigger) {
-                    GestureTrigger.SWIPE_UP -> GestureActionType.OPEN_APP_DRAWER
-                    GestureTrigger.SWIPE_DOWN -> GestureActionType.EXPAND_NOTIFICATIONS
-                    GestureTrigger.DOUBLE_TAP -> GestureActionType.OPEN_SEARCH
-                    GestureTrigger.SWIPE_RIGHT -> GestureActionType.OPEN_SEARCH
-                    GestureTrigger.PINCH_IN -> GestureActionType.OPEN_WIDGETS
-                    GestureTrigger.LONG_PRESS -> GestureActionType.OPEN_SETTINGS
-                    GestureTrigger.TWO_FINGER_TAP -> GestureActionType.OPEN_WIDGETS
-                }
-                val subtitle = if (action == GestureActionType.LAUNCH_APP && binding?.actionTarget != null) {
-                    "Launch: ${appLabelMap[binding.actionTarget] ?: "App"}"
+                val action = binding?.actionType ?: GestureRepository.defaultActionFor(trigger)
+                val target = binding?.actionTarget
+                val enabled = action != GestureActionType.NONE
+                val subtitle = if (!enabled) {
+                    "Disabled"
+                } else if (action == GestureActionType.LAUNCH_APP && target != null) {
+                    "Launch: ${appLabelMap[target] ?: "App"}"
                 } else {
                     action.prettyLabel()
                 }
@@ -336,17 +353,62 @@ internal fun GestureSettingsPane(
                     title = trigger.prettyLabel(),
                     subtitle = subtitle,
                     leadingIconRes = DsR.drawable.ic_aether_edit,
-                    leadingTint = tints[idx % tints.size],
+                    leadingTint = if (state.prefs.gesturesEnabled && enabled) tints[idx % tints.size]
+                    else AetherThemeTokens.colors.disabledContent,
                     onClick = { editingTrigger = trigger },
+                    trailingContent = {
+                        AetherSwitch(
+                            checked = enabled,
+                            enabled = state.prefs.gesturesEnabled,
+                            onCheckedChange = { turnOn ->
+                                if (!turnOn) {
+                                    if (action != GestureActionType.NONE) {
+                                        rememberedActions[trigger] = action to target
+                                    }
+                                    viewModel.setGestureBinding(trigger, GestureActionType.NONE, null)
+                                } else {
+                                    val saved = rememberedActions[trigger]
+                                    val restoreAction = saved?.first?.takeIf { it != GestureActionType.NONE }
+                                        ?: GestureRepository.defaultActionFor(trigger)
+                                    viewModel.setGestureBinding(trigger, restoreAction, saved?.second)
+                                }
+                            },
+                        )
+                    },
                 )
                 AetherHairlineDivider()
             }
 
+            Spacer(modifier = Modifier.height(22.dp))
+            AetherSectionHeader(title = "Motion & Animation Intensity")
+            Spacer(modifier = Modifier.height(6.dp))
+            val intensities = AnimationIntensity.entries
+            AetherSegmentedControl(
+                options = persistentListOf("Off", "Subtle", "Smooth", "Expressive"),
+                selectedIndex = intensities.indexOf(state.prefs.animationIntensity).coerceAtLeast(0),
+                onSelect = { idx -> viewModel.setAnimationIntensity(intensities[idx]) },
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (systemAnimatorScale <= 0f) {
+                    "Android's 'Remove animations' accessibility setting is ON — launcher transitions are automatically paused."
+                } else {
+                    "Controls transition springs & durations across Home, Drawer, Search, and Settings. Automatically respects Android's 'Remove animations' setting."
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (systemAnimatorScale <= 0f) AetherThemeTokens.colors.cyan
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+            )
+
             Spacer(modifier = Modifier.height(18.dp))
+            AetherHairlineDivider()
+            Spacer(modifier = Modifier.height(10.dp))
+
             AetherSectionHeader(title = "Feedback")
             AetherSettingsRow(
-                title = "Haptic feedback on gesture",
-                subtitle = "Subtle tactile confirmation for swipes and rail jumps.",
+                title = "Haptic feedback",
+                subtitle = "Subtle tactile confirmation for gestures, reordering, copying, and A–Z rail jumps.",
                 trailingContent = {
                     AetherSwitch(
                         checked = state.prefs.hapticGesturesEnabled,
@@ -354,7 +416,12 @@ internal fun GestureSettingsPane(
                     )
                 },
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+            AetherSecondaryButton(
+                text = "Restore default gestures",
+                onClick = viewModel::resetGestures,
+            )
+            Spacer(modifier = Modifier.height(28.dp))
         }
     }
 
@@ -624,20 +691,14 @@ internal fun AboutPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            // Open Aurora brand header (tap 7x for diagnostics)
+            // Clean Swiss OLED brand header (tap 7x for diagnostics)
+            val brandShape = RoundedCornerShape(16.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                AetherThemeTokens.colors.indigo.copy(alpha = 0.20f),
-                                AetherThemeTokens.colors.violet.copy(alpha = 0.16f),
-                                AetherThemeTokens.colors.cyan.copy(alpha = 0.12f),
-                            ),
-                        ),
-                    )
+                    .clip(brandShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, AetherThemeTokens.colors.divider, brandShape)
                     .clickable {
                         versionTaps++
                         if (versionTaps >= 7) {
@@ -645,15 +706,15 @@ internal fun AboutPane(
                             onOpenDiagnostics()
                         }
                     }
-                    .padding(horizontal = 22.dp, vertical = 22.dp),
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(AetherThemeTokens.colors.accentBrush),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(AetherThemeTokens.colors.accent),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -865,10 +926,11 @@ private fun DiagRow(label: String, value: String, valueColor: Color) {
 private fun GestureTrigger.prettyLabel(): String = when (this) {
     GestureTrigger.SWIPE_UP -> "Swipe up"
     GestureTrigger.SWIPE_DOWN -> "Swipe down"
-    GestureTrigger.DOUBLE_TAP -> "Double tap"
+    GestureTrigger.SWIPE_LEFT -> "Swipe left"
     GestureTrigger.SWIPE_RIGHT -> "Swipe right"
-    GestureTrigger.PINCH_IN -> "Pinch in"
+    GestureTrigger.DOUBLE_TAP -> "Double tap"
     GestureTrigger.LONG_PRESS -> "Long press (empty space)"
+    GestureTrigger.PINCH_IN -> "Pinch in"
     GestureTrigger.TWO_FINGER_TAP -> "Two-finger tap"
 }
 

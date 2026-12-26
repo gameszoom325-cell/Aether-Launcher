@@ -2,6 +2,7 @@ package app.aether.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,7 +36,7 @@ import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 
 /**
- * Borderless velvety Aurora bottom sheet with luminous drag pill.
+ * Clean Swiss OLED bottom sheet with quiet zinc handle and hairline border.
  */
 @Composable
 fun AetherBottomSheetCard(
@@ -49,17 +51,18 @@ fun AetherBottomSheetCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-            .padding(horizontal = 22.dp, vertical = 18.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, AetherThemeTokens.colors.divider, RoundedCornerShape(24.dp))
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(bottom = 14.dp)
-                .size(width = 40.dp, height = 4.dp)
+                .size(width = 36.dp, height = 3.5.dp)
                 .clip(CircleShape)
-                .background(AetherThemeTokens.colors.accent.copy(alpha = 0.45f)),
+                .background(MaterialTheme.colorScheme.outline),
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -68,7 +71,7 @@ fun AetherBottomSheetCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -77,7 +80,7 @@ fun AetherBottomSheetCard(
                     Text(
                         text = subtitleMono,
                         style = AetherThemeTokens.extraTypography.monoSmall,
-                        color = AetherThemeTokens.colors.accent,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -86,9 +89,8 @@ fun AetherBottomSheetCard(
                 Spacer(modifier = Modifier.width(AetherSpacing.Sm))
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f))
                         .clickable(role = Role.Button, onClick = onClose),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -96,7 +98,7 @@ fun AetherBottomSheetCard(
                         painter = painterResource(R.drawable.ic_aether_close),
                         contentDescription = "Close",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -108,7 +110,7 @@ fun AetherBottomSheetCard(
             Text(
                 text = footerHint,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
@@ -129,13 +131,14 @@ fun AetherDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(MaterialTheme.colorScheme.surface)
-                .padding(24.dp),
+                .border(1.dp, AetherThemeTokens.colors.divider, RoundedCornerShape(20.dp))
+                .padding(22.dp),
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(AetherSpacing.Sm))
@@ -188,17 +191,16 @@ fun AetherEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        AetherIconTile(
-            size = 56.dp,
-            shape = CircleShape,
-            iconRes = iconRes,
-            containerColor = AetherThemeTokens.colors.accent.copy(alpha = 0.14f),
-            iconTint = AetherThemeTokens.colors.accent,
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(28.dp),
         )
         Spacer(modifier = Modifier.height(AetherSpacing.Md))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )

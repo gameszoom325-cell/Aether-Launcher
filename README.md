@@ -3,22 +3,23 @@
 Calm, one-handed, open-source Android launcher engineered for **fast startup**, **low RAM usage**, **smooth 60–120Hz scrolling**, **deep personalization**, and **zero tracking**.
 
 > [!NOTE]
-> **Status:** **`v1.0.0` — Stable Release** (`versionCode = 4`, `app.aether.launcher`).
+> **Status:** **`v2.0.0` — Swiss OLED Editorial Revamp** (`versionCode = 5`, `app.aether.launcher`).
 > Supports **Android 10+ (`minSdk = 29`)** through **`targetSdk = 36` / `compileSdk = 37.1`**.
 
 ---
 
 ## Key Features
 
+- **Swiss OLED Editorial Design System** — True deep obsidian OLED dark (`#08090B`) & crisp Swiss paper light (`#FAFAFA`), subtle 1 px structural hairlines (`#22252A` / `#E4E4E7`), single surgical Cobalt accent (`#2563EB`), zero unnecessary glowing cards or gradients, and **29 unified 1.75 px Lucide-style stroke vector icons**.
 - **One-Handed Home Screen** — Configurable hero clock (`Inline`, `Stacked`, `Minimal`), adjustable clock size (`75%–140%`), date display formats (`Short`, `Full`, `Numeric`, `Hidden`), `List` or `3–5` column `Grid` layouts, adjustable icon size/spacing, label visibility, custom icon labels, optional compact widget strip (`Hidden`, `Above Apps`, `Bottom Bar`), and drag-to-reorder favorites.
-- **Alphabet-Rail App Drawer** — Fast `List` or `3–5` column `Grid`, sort modes (`A–Z`, `Recent`, `Z–A`), optional Recent & Favorites sections, wave-magnified A–Z touch rail with haptic ticks, floating letter indicator, Hidden Apps Vault, and multi-profile / Work Profile support via `LauncherApps`.
+- **Alphabet-Rail App Drawer** — Fast `List` or `3–5` column `Grid`, sort modes (`A–Z`, `Recently Used`, `Recent`, `Custom`, `Z–A`), offline app categorization, adjustable label scale & section spacing, optional Recent & Favorites sections, wave-magnified A–Z touch rail with haptic ticks, floating letter indicator, Hidden Apps Vault, and multi-profile / Work Profile support via `LauncherApps`.
 - **Instant In-Memory Search** — Unicode-normalized fuzzy ranking (ASCII fast path, zero SQLite per keystroke), pure-Kotlin Quick Calc, local recent search history (max 8), and Settings shortcuts.
-- **Folders & App Management** — Bottom-anchored folder sheet with create, rename, delete, add/remove, **reorder apps inside folders**, customizable folder appearance (`Squircle`, `Pill`, `Minimal`), real folder icon previews (`2×2 Grid`, `Stack`, `Letter`), plus a dedicated **App Management** screen for restoring hidden apps, pinning favorites, and custom app labels.
+- **Folders & App Management** — Bottom-anchored folder sheet with create, rename, delete, add/remove, **drag-and-drop app reordering inside folders**, customizable folder appearance (`Squircle`, `Pill`, `Minimal`), real folder icon previews (`2×2 Grid`, `Stack`, `Letter`), plus an upgraded **App Management** screen with real icons, search filter, Favorites reordering, custom Order tab, App Info & Uninstall shortcuts.
 - **Real Android Icon Pack Support** — Detects installed ADW, Nova, Apex, and Lawnchair compatible icon packs via `appfilter.xml`, shows live icon previews, applies packs globally, supports **individual per-app icon overrides**, and offers one-tap reset to defaults.
-- **Fonts & Typography Studio** — **Browse / Installed / Custom** tabs with 14 bundled OFL/ITF-FFL fonts (real OpenType variable weight axes for `Regular`, `Medium`, `SemiBold`, `Bold`), 12 on-demand downloadable SIL OFL 1.1 Google Fonts with progress & retry, custom `.TTF`/`.OTF` importing via `OpenDocument`, rename dialog, active-font delete guard, global or clock-only scope, and a 6-element live preview modal.
-- **Wallpapers & Appearance Gallery** — **My Wallpapers** library (`360 px` cached JPEG thumbnails + legacy migration), **Recent Wallpapers**, separate **Home Screen** & **App Drawer** configs, native Android **Photo Picker** (JPG, JPEG, PNG, WebP — **zero storage permissions**), full-screen preview with **Apply to Home / Drawer / Both**, `Center Crop`/`Fit`/`Fill Width`, pinch-to-zoom & drag-to-pan, double-tap center, `Dim`/`Blur` (GPU `Modifier.blur` on Android 12+)/`Opacity`/overlay tint sliders, and automatic vibrancy-weighted HSV accent color extraction.
-- **Themes & Visual Effects** — Midnight Navy (Dark) & Polar Mist (Light) themes with dynamic accent palettes, **Match wallpaper colors**, and independent toggleable effects (star particles, twinkling, glow halos, clock animations, list animations, ambient wash).
-- **Gestures & Haptics** — Dedicated **Gestures** studio with explicit action pickers for `Swipe up`, `Swipe down`, `Double tap`, `Swipe right`, `Pinch in`, `Long press`, and `Two-finger tap` (`Open Drawer`, `Notifications`, `Quick Settings`, `Search`, `Widgets`, `Settings`, `Launch selected app`), plus 32 dp top/bottom edge guards to avoid system gesture conflicts.
+- **Fonts & Typography Studio** — **Browse / Installed / Custom** tabs with **21 bundled SIL OFL 1.1 / ITF-FFL fonts** (including `Bebas Neue`, `Caveat`, `Corinthia`, `Edu VIC WA NT Hand`, `Lobster Two`, `Playwrite NZ Guides`, and `Smooch Sans`), 12 on-demand downloadable Google Fonts with progress & retry, custom `.TTF`/`.OTF` importing via `OpenDocument`, rename dialog, active-font delete guard, global or clock-only scope, and a 6-element live preview modal.
+- **Wallpapers & Appearance Gallery** — **Pure OLED** default preset, **My Wallpapers** library (`360 px` cached JPEG thumbnails + legacy migration), **Recent Wallpapers**, separate **Home Screen** & **App Drawer** configs, native Android **Photo Picker** (JPG, JPEG, PNG, WebP — **zero storage permissions**), full-screen preview with **Apply to Home / Drawer / Both**, `Center Crop`/`Fit`/`Fill Width`, pinch-to-zoom & drag-to-pan, double-tap center, `Dim`/`Blur` (GPU `Modifier.blur` on Android 12+)/`Opacity`/overlay tint sliders, and automatic vibrancy-weighted HSV accent color extraction.
+- **Themes & Visual Effects** — Obsidian OLED (Dark) & Swiss Paper (Light) themes with `Cobalt`, `Sky`, `Graphite`, and `Emerald` accents, **Match wallpaper colors**, and independent toggleable effects (star particles, twinkling, glow halos, clock animations, list animations, ambient wash — all off by default except clock/list motion).
+- **Gestures, Motion & Accessibility** — Dedicated **Gestures** studio with 8 triggers (`Swipe up`, `Swipe down`, `Swipe left`, `Swipe right`, `Double tap`, `Pinch in`, `Long press`, `Two-finger tap`), 32 dp top/bottom and 36 dp left/right edge guards, `AnimationIntensity` synced to OS `ANIMATOR_DURATION_SCALE`, TalkBack `customActions`, 48 dp minimum touch targets, and unified haptics.
 - **Safe Backup & Restore** — Versioned local JSON snapshots via Android SAF covering settings, fonts, icon packs/overrides, custom labels, home layout, folders, gestures, and wallpaper preferences. Validates bounds/NaN safely and **always requires user confirmation** before overwriting existing settings.
 
 ---
@@ -35,7 +36,7 @@ Calm, one-handed, open-source Android launcher engineered for **fast startup**, 
 
 ---
 
-## Design Previews (Stitch UI Reference)
+## Design Previews (Previous Reference)
 
 | Home Screen | App Drawer | Search & Quick Calc | Folder View |
 |---|---|---|---|
@@ -49,7 +50,7 @@ Calm, one-handed, open-source Android launcher engineered for **fast startup**, 
 
 ## Installation
 
-1. Download the latest release APK (`Aether-Launcher-v1.0.0-release.apk` or `Aether-Launcher-v1.0.0-release-unsigned.apk` / debug APK) from the [GitHub Releases](https://github.com/gameszoom325-cell/Aether-Launcher/releases) page.
+1. Download the latest release APK (`Aether-Launcher-v2.0.0-release.apk` or unsigned release / debug APK) from the [GitHub Releases](https://github.com/gameszoom325-cell/Aether-Launcher/releases) page.
 2. Install on **Android 10+ (API 29+)**.
 3. Open **Aether** → follow the onboarding prompt to set **Aether** as your default home app (`ROLE_HOME`).
 4. Optionally verify integrity using the attached `SHA256SUMS.txt`.
@@ -78,7 +79,7 @@ See [docs/build.md](docs/build.md) for SDK setup and release signing instruction
 
 ## Version & Compatibility
 
-- **Current Version:** `1.0.0` (`versionCode = 4`)
+- **Current Version:** `2.0.0` (`versionCode = 5`)
 - **Application ID:** `app.aether.launcher`
 - **Minimum Android:** Android 10 (API 29)
 - **Target / Compile SDK:** `targetSdk = 36`, `compileSdk = 37` (`minorApiLevel = 1`)
@@ -101,6 +102,7 @@ See [docs/build.md](docs/build.md) for SDK setup and release signing instruction
 - [Performance & Profiling Notes](docs/performance.md)
 - [Build & Release Guide](docs/build.md)
 - [Changelog](CHANGELOG.md)
+- [Release Notes (v2.0.0)](docs/release-notes/v2.0.0.md)
 - [Release Notes (v1.0.0)](docs/release-notes/v1.0.0.md)
 - [Contributing Guide](CONTRIBUTING.md)
 

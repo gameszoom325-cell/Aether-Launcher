@@ -74,6 +74,12 @@ object BackupCodec {
                 homeRowSpacingDp = p.homeRowSpacingDp.coerceIn(0, 12),
                 drawerGridColumns = p.drawerGridColumns.coerceIn(3, 5),
                 drawerIconSizeDp = p.drawerIconSizeDp.coerceIn(32, 56),
+                drawerLabelScale = p.drawerLabelScale.safeClamp(0.80f, 1.35f, 1.0f),
+                drawerSectionSpacingDp = p.drawerSectionSpacingDp.coerceIn(4, 28),
+                drawerCustomOrder = p.drawerCustomOrder
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct(),
                 iconOverrides = p.iconOverrides.entries
                     .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
                     .associate { (k, v) -> k.trim() to v.trim() },
@@ -88,11 +94,11 @@ object BackupCodec {
                     .distinct()
                     .take(8),
             ),
-            appCustomizations = parsed.appCustomizations.filter { it.key.isNotBlank() },
+            appCustomizations = parsed.appCustomizations.filter { it.key.isNotBlank() }.distinctBy { it.key },
             folders = parsed.folders.mapNotNull { folder ->
                 val title = folder.title.trim()
                 if (title.isEmpty()) null
-                else folder.copy(title = title, itemKeys = folder.itemKeys.filter { it.isNotBlank() })
+                else folder.copy(title = title, itemKeys = folder.itemKeys.filter { it.isNotBlank() }.distinct())
             },
         )
         return DecodeResult.Success(sanitized)

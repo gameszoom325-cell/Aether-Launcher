@@ -1,7 +1,15 @@
 package app.aether.feature.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +29,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -80,17 +91,21 @@ fun FolderBottomSheetOverlay(
     onAddApp: (String) -> Unit,
     onRemoveApp: (String) -> Unit,
     onReorderApps: (List<String>) -> Unit = {},
+    hapticEnabled: Boolean = true,
+    animationScale: Float = 1.0f,
     modifier: Modifier = Modifier,
 ) {
     val appByKey = remember(allApps) { allApps.associateBy { it.key } }
     val folderApps = remember(folder.itemKeys, appByKey) {
         folder.itemKeys.mapNotNull { appByKey[it] }
     }
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
     var showRename by remember { mutableStateOf(false) }
     var showAddPicker by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    val dragOffsetY = remember { Animatable(0f) }
 
     Box(
         modifier = modifier
@@ -115,7 +130,10 @@ fun FolderBottomSheetOverlay(
                                     if (reorderMode) AetherThemeTokens.colors.accent
                                     else AetherThemeTokens.colors.cyan.copy(alpha = 0.14f),
                                 )
-                                .clickable(role = Role.Button) { reorderMode = !reorderMode }
+                                .clickable(role = Role.Button) {
+                                    if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    reorderMode = !reorderMode
+                                }
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -144,18 +162,43 @@ fun FolderBottomSheetOverlay(
                     }
                 }
             },
-            footerHint = if (reorderMode) "Tap arrows to rearrange · Swipe down to close" else "Long-press app to remove · Swipe down to close",
+            footerHint = if (reorderMode) "Hold & drag or tap arrows to rearrange" else "Long-press app to remove · Swipe down to close",
             modifier = Modifier
-                .graphicsLayer { translationY = dragOffsetY.coerceAtLeast(0f) }
+                .graphicsLayer { translationY = dragOffsetY.value.coerceAtLeast(0f) }
                 .clickable(enabled = false) {}
-                .pointerInput(onDismiss) {
+                .pointerInput(onDismiss, animationScale) {
                     detectVerticalDragGestures(
                         onDragEnd = {
-                            if (dragOffsetY > 140f) onDismiss() else dragOffsetY = 0f
+                            if (dragOffsetY.value > 140f) {
+                                onDismiss()
+                            } else {
+                                scope.launch {
+                                    if (animationScale > 0f) {
+                                        dragOffsetY.animateTo(
+                                            0f,
+                                            animationSpec = spring(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessMediumLow,
+                                            ),
+                                        )
+                                    } else {
+                                        dragOffsetY.snapTo(0f)
+                                    }
+                                }
+                            }
                         },
-                        onDragCancel = { dragOffsetY = 0f },
+                        onDragCancel = {
+                            scope.launch {
+                                if (animationScale > 0f) {
+                                    dragOffsetY.animateTo(0f, spring(stiffness = Spring.StiffnessMedium))
+                                } else {
+                                    dragOffsetY.snapTo(0f)
+                                }
+                            }
+                        },
                         onVerticalDrag = { _, delta ->
-                            if (dragOffsetY + delta >= 0f) dragOffsetY += delta
+                            val next = (dragOffsetY.value + delta).coerceAtLeast(0f)
+                            scope.launch { dragOffsetY.snapTo(next) }
                         },
                     )
                 },
@@ -167,22 +210,90 @@ fun FolderBottomSheetOverlay(
                     iconRes = DsR.drawable.ic_aether_folder,
                 )
             } else if (reorderMode) {
+                val draftApps = remember(folderApps) {
+                    mutableStateListOf<AppEntry>().apply { addAll(folderApps) }
+                }
+                var draggingIdx by remember { mutableStateOf<Int?>(null) }
+                var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 260.dp),
                 ) {
-                    items(
-                        items = folderApps,
-                        key = { it.key },
-                    ) { app ->
-                        val idx = folderApps.indexOfFirst { it.key == app.key }
+                    itemsIndexed(
+                        items = draftApps,
+                        key = { _, app -> app.key },
+                    ) { idx, app ->
+                        val isDragging = draggingIdx == idx
+                        val icon = rememberLazyAppIcon(
+                            appKey = app.key,
+                            packageName = app.packageName,
+                            activityName = app.activityName,
+                            userSerial = app.userSerial,
+                            versionCode = app.lastUpdatedMs,
+                            size = 30.dp,
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .animateItem()
+                                .zIndex(if (isDragging) 1f else 0f)
+                                .graphicsLayer {
+                                    translationY = if (isDragging) dragOffsetPx else 0f
+                                    scaleX = if (isDragging) 1.03f else 1f
+                                    scaleY = if (isDragging) 1.03f else 1f
+                                }
+                                .pointerInput(app.key) {
+                                    val rowHeightPx = 48.dp.toPx()
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = {
+                                            val cur = draftApps.indexOfFirst { it.key == app.key }
+                                            if (cur >= 0) {
+                                                if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                draggingIdx = cur
+                                                dragOffsetPx = 0f
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            draggingIdx = null
+                                            dragOffsetPx = 0f
+                                            onReorderApps(draftApps.map { it.key })
+                                        },
+                                        onDragCancel = {
+                                            draggingIdx = null
+                                            dragOffsetPx = 0f
+                                        },
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            val cur = draggingIdx ?: return@detectDragGesturesAfterLongPress
+                                            dragOffsetPx += amount.y
+                                            if (dragOffsetPx > rowHeightPx * 0.6f && cur < draftApps.lastIndex) {
+                                                val moved = draftApps.removeAt(cur)
+                                                draftApps.add(cur + 1, moved)
+                                                draggingIdx = cur + 1
+                                                dragOffsetPx -= rowHeightPx
+                                                if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            } else if (dragOffsetPx < -rowHeightPx * 0.6f && cur > 0) {
+                                                val moved = draftApps.removeAt(cur)
+                                                draftApps.add(cur - 1, moved)
+                                                draggingIdx = cur - 1
+                                                dragOffsetPx += rowHeightPx
+                                                if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            }
+                                        },
+                                    )
+                                }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            AetherIconTile(
+                                size = 30.dp,
+                                shape = AetherShapes.small,
+                                bitmap = icon,
+                                iconRes = if (icon == null) DsR.drawable.ic_aether_apps else null,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = app.displayLabel,
                                 style = MaterialTheme.typography.titleMedium,
@@ -199,25 +310,25 @@ fun FolderBottomSheetOverlay(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable(enabled = idx > 0) {
-                                        val mutable = folderApps.map { it.key }.toMutableList()
-                                        val moved = mutable.removeAt(idx)
-                                        mutable.add(idx - 1, moved)
-                                        onReorderApps(mutable)
+                                        if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val moved = draftApps.removeAt(idx)
+                                        draftApps.add(idx - 1, moved)
+                                        onReorderApps(draftApps.map { it.key })
                                     }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
                             Text(
                                 text = "↓",
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (idx < folderApps.lastIndex) AetherThemeTokens.colors.cyan
+                                color = if (idx < draftApps.lastIndex) AetherThemeTokens.colors.cyan
                                 else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable(enabled = idx < folderApps.lastIndex) {
-                                        val mutable = folderApps.map { it.key }.toMutableList()
-                                        val moved = mutable.removeAt(idx)
-                                        mutable.add(idx + 1, moved)
-                                        onReorderApps(mutable)
+                                    .clickable(enabled = idx < draftApps.lastIndex) {
+                                        if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val moved = draftApps.removeAt(idx)
+                                        draftApps.add(idx + 1, moved)
+                                        onReorderApps(draftApps.map { it.key })
                                     }
                                     .padding(horizontal = 10.dp, vertical = 4.dp),
                             )
@@ -227,7 +338,10 @@ fun FolderBottomSheetOverlay(
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable { onRemoveApp(app.key) }
+                                    .clickable {
+                                        if (hapticEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onRemoveApp(app.key)
+                                    }
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }

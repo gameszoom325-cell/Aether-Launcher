@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,16 +36,15 @@ import app.aether.core.designsystem.component.AetherPrimaryButton
 import app.aether.core.designsystem.component.AetherSecondaryButton
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.AetherSwitch
-import app.aether.core.designsystem.effects.WallpaperLayer
-import app.aether.core.designsystem.effects.WallpaperLayerConfig
 import app.aether.core.designsystem.theme.AetherThemeTokens
-import app.aether.core.model.WallpaperPresets
 import app.aether.core.system.notifications.NotificationBadgeStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * Redesigned Aurora Onboarding flow — open, full-bleed atmospheric nebula canvas,
- * luminous gradient step indicator, and zero repetitive card boxes.
+ * Handcrafted Swiss OLED Onboarding matching the Stitch reference:
+ * pure obsidian canvas, cobalt step dash, editorial headline, clean hairline rows.
  */
 @Composable
 fun OnboardingScreen(
@@ -54,6 +54,7 @@ fun OnboardingScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     val roleLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult(),
@@ -64,13 +65,12 @@ fun OnboardingScreen(
         }
     }
 
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val bytes = withContext(Dispatchers.IO) {
                     runCatching {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     }.getOrNull()
@@ -82,22 +82,18 @@ fun OnboardingScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        WallpaperLayer(
-            config = WallpaperLayerConfig(
-                wallpaperId = WallpaperPresets.AURORA_NEBULA,
-                scrimAlpha = 0.28f,
-                gradientVignetteEnabled = true,
-            ),
-            isDarkTheme = true,
-        )
-
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 22.dp),
+                .padding(horizontal = 24.dp, vertical = 20.dp),
         ) {
+            // Minimal top progress bar + Skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -111,12 +107,12 @@ fun OnboardingScreen(
                         val active = idx == state.step
                         Box(
                             modifier = Modifier
-                                .height(4.dp)
-                                .width(if (active) 28.dp else 10.dp)
+                                .height(3.dp)
+                                .width(if (active) 24.dp else 10.dp)
                                 .clip(CircleShape)
-                                .then(
-                                    if (active) Modifier.background(AetherThemeTokens.colors.accentBrush)
-                                    else Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f)),
+                                .background(
+                                    if (active) AetherThemeTokens.colors.accent
+                                    else MaterialTheme.colorScheme.outlineVariant,
                                 ),
                         )
                     }
@@ -125,7 +121,7 @@ fun OnboardingScreen(
                 Text(
                     text = "Skip",
                     style = MaterialTheme.typography.labelLarge,
-                    color = AetherThemeTokens.colors.lavender,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(role = Role.Button) { viewModel.completeOnboarding(onFinished) }
@@ -136,36 +132,34 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             Text(
-                text = "AETHER",
-                style = AetherThemeTokens.extraTypography.monoSmall.copy(
-                    letterSpacing = 3.2.sp,
-                    fontSize = 11.sp,
-                ),
-                color = AetherThemeTokens.colors.cyan,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Fluid speed.\nVibrant calm.",
-                style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 38.sp,
-                    lineHeight = 44.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onBackground,
+                text = "01 / Welcome",
+                style = AetherThemeTokens.extraTypography.monoSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "One-handed favorites, Google & Fontshare typography, separate Home & Drawer wallpapers, and instant offline search.",
-                style = MaterialTheme.typography.bodyMedium,
+                text = "Your phone,\nquieter.",
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 38.sp,
+                    lineHeight = 42.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-1.2).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Aether replaces cluttered grids with thumb-reachable lists, clean typography, custom wallpapers, and zero visual noise.",
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(32.dp))
             AetherHairlineDivider()
 
             AetherSettingsRow(
                 title = "One-handed reachability",
-                subtitle = "Keep clock high, favorites and search in the thumb zone.",
+                subtitle = "Keep clock high, favorites and actions in your thumb zone.",
                 trailingContent = {
                     AetherSwitch(
                         checked = state.oneHandedMode,
@@ -176,7 +170,7 @@ fun OnboardingScreen(
             AetherHairlineDivider()
             AetherSettingsRow(
                 title = "Notification dots",
-                subtitle = "Optional glowing unread indicators, in-memory only.",
+                subtitle = "Subtle unread dot indicators, processed in memory only.",
                 onClick = { context.startActivity(NotificationBadgeStore.createAccessSettingsIntent()) },
                 trailingContent = {
                     AetherSwitch(
@@ -188,45 +182,53 @@ fun OnboardingScreen(
             AetherHairlineDivider()
             AetherSettingsRow(
                 title = "Default home app",
-                subtitle = "Needed for home button and swipe gestures.",
+                subtitle = "Required for home button and edge-safe gestures.",
                 trailingContent = {
                     Text(
                         text = if (state.isDefaultHome) "Active" else "Pending",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        style = AetherThemeTokens.extraTypography.monoSmall,
                         color = if (state.isDefaultHome) AetherThemeTokens.colors.success
-                        else AetherThemeTokens.colors.cyan,
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
             )
+            AetherHairlineDivider()
 
             state.statusMessage?.let { msg ->
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = msg,
                     style = MaterialTheme.typography.labelSmall,
-                    color = AetherThemeTokens.colors.lavender,
+                    color = AetherThemeTokens.colors.accent,
                 )
             }
 
-            Spacer(modifier = Modifier.weight(1.1f))
+            Spacer(modifier = Modifier.weight(1.2f))
 
-            AetherPrimaryButton(
-                text = if (state.isDefaultHome) "Enter Aether" else "Set as default launcher",
-                onClick = {
-                    if (state.isDefaultHome) {
-                        viewModel.completeOnboarding(onFinished)
-                    } else {
-                        val intent = viewModel.requestHomeRoleIntent()
-                        if (intent != null) roleLauncher.launch(intent)
-                        else viewModel.completeOnboarding(onFinished)
-                    }
-                },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            AetherSecondaryButton(
-                text = "Import backup JSON",
-                onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AetherSecondaryButton(
+                    text = "Restore",
+                    onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                    modifier = Modifier.weight(0.55f),
+                )
+                AetherPrimaryButton(
+                    text = if (state.isDefaultHome) "Continue" else "Set default",
+                    onClick = {
+                        if (state.isDefaultHome) {
+                            viewModel.completeOnboarding(onFinished)
+                        } else {
+                            val intent = viewModel.requestHomeRoleIntent()
+                            if (intent != null) roleLauncher.launch(intent)
+                            else viewModel.completeOnboarding(onFinished)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

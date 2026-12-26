@@ -159,6 +159,12 @@ class PreferencesRepository @Inject constructor(
     suspend fun setHapticGesturesEnabled(enabled: Boolean) =
         dataSource.setHapticGesturesEnabled(enabled)
 
+    suspend fun setGesturesEnabled(enabled: Boolean) =
+        dataSource.setGesturesEnabled(enabled)
+
+    suspend fun setAnimationIntensity(intensity: app.aether.core.model.AnimationIntensity) =
+        dataSource.setAnimationIntensity(intensity)
+
     suspend fun setOnboardingCompleted(completed: Boolean) =
         dataSource.setOnboardingCompleted(completed)
 
@@ -199,6 +205,14 @@ class PreferencesRepository @Inject constructor(
     suspend fun setDrawerShowRecentSection(show: Boolean) = dataSource.setDrawerShowRecentSection(show)
 
     suspend fun setDrawerShowFavoritesSection(show: Boolean) = dataSource.setDrawerShowFavoritesSection(show)
+
+    suspend fun setDrawerLabelScale(scale: Float) = dataSource.setDrawerLabelScale(scale)
+
+    suspend fun setDrawerSectionSpacingDp(spacingDp: Int) = dataSource.setDrawerSectionSpacingDp(spacingDp)
+
+    suspend fun setDrawerShowCategories(show: Boolean) = dataSource.setDrawerShowCategories(show)
+
+    suspend fun setDrawerCustomOrder(orderedKeys: List<String>) = dataSource.setDrawerCustomOrder(orderedKeys)
 
     suspend fun setFolderStyle(style: app.aether.core.model.FolderStyle) =
         dataSource.setFolderStyle(style)

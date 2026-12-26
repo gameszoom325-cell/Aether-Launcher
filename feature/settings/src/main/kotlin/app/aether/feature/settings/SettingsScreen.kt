@@ -10,15 +10,23 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,42 +34,49 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aether.core.designsystem.R as DsR
 import app.aether.core.designsystem.component.AetherHairlineDivider
 import app.aether.core.designsystem.component.AetherSearchPill
-import app.aether.core.designsystem.component.AetherSectionHeader
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.AetherSwitch
-import app.aether.core.designsystem.component.AetherTopBar
-import app.aether.core.designsystem.theme.AetherColors
-import app.aether.core.designsystem.theme.AetherMotion
+import app.aether.core.designsystem.effects.AetherTransitions
+import app.aether.core.designsystem.effects.LocalAetherAnimationScale
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.model.AppFontFamily
+import app.aether.core.model.GestureActionType
 import app.aether.core.model.WallpaperPresets
 import app.aether.core.system.notifications.NotificationBadgeStore
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 private enum class SettingsPage {
     HUB, HOME_DRAWER, APP_MANAGEMENT, THEME, WALLPAPERS, FONTS, ICONS, EFFECTS, GESTURES, BACKUP, ABOUT, DIAGNOSTICS
 }
 
 /**
- * Redesigned Aether Aurora Settings Hub — open atmospheric deep-navy canvas,
- * zero repetitive boxed cards, colorful icon badges, and smooth transitions.
+ * Handcrafted "Aether System" Settings Hub matching the Stitch Swiss OLED reference:
+ * editorial masthead, inline live typography/icon/OLED previews, crisp 1px hairlines,
+ * zero rainbow icon pills or nested card boxes.
  */
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenWidgets: () -> Unit = {},
-    appVersion: String = "1.0.0",
-    appVersionCode: Int = 4,
+    appVersion: String = "2.0.0",
+    appVersionCode: Int = 5,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -70,33 +85,33 @@ fun SettingsScreen(
 
     var page by remember { mutableStateOf(SettingsPage.HUB) }
     var searchQuery by remember { mutableStateOf("") }
+    // Hoisted outside AnimatedContent so returning from any sub-page restores exact scroll position.
+    val hubScrollState = rememberScrollState()
 
-    BackHandler(enabled = page != SettingsPage.HUB && state.wallpaperPreview == null) {
-        page = if (page == SettingsPage.DIAGNOSTICS) SettingsPage.ABOUT else SettingsPage.HUB
+    BackHandler(
+        enabled = (page != SettingsPage.HUB || searchQuery.isNotEmpty()) && state.wallpaperPreview == null,
+    ) {
+        when {
+            page == SettingsPage.DIAGNOSTICS -> page = SettingsPage.ABOUT
+            page != SettingsPage.HUB -> page = SettingsPage.HUB
+            searchQuery.isNotEmpty() -> searchQuery = ""
+        }
     }
 
-    val reduceAnim = state.prefs.reduceAnimations
-    val isDarkBg = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
+    val animationScale = LocalAetherAnimationScale.current
+    val effectiveReduceAnim = state.prefs.reduceAnimations || animationScale <= 0f
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isDarkBg) {
-                        listOf(Color(0xFF0C1433), Color(0xFF060A18), Color(0xFF0E0D28))
-                    } else {
-                        listOf(Color(0xFFECF2FF), Color(0xFFF3F6FF), Color(0xFFEDE9FE))
-                    },
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         AnimatedContent(
             targetState = page,
             transitionSpec = {
-                if (reduceAnim) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                else fadeIn(tween(AetherMotion.SURFACE_ENTER_MS)) togetherWith
-                    fadeOut(tween(AetherMotion.SURFACE_EXIT_MS))
+                val forward = targetState.ordinal >= initialState.ordinal
+                AetherTransitions.subPageEnter(animationScale, forward) togetherWith
+                    AetherTransitions.subPageExit(animationScale, forward)
             },
             label = "settings_page",
             modifier = Modifier
@@ -125,131 +140,272 @@ fun SettingsScreen(
                 SettingsPage.HUB -> {
                     val notifGranted = remember { NotificationBadgeStore.isAccessGranted(context) }
                     val q = searchQuery.trim().lowercase()
-
-                    val appearanceKeywords = "home drawer clock stacked minimal inline grid list columns sort folders spacing labels theme color accent palette aurora cyan violet lavender wallpaper wallpapers gallery blur dim opacity recent library jpg png webp crop font fonts typography weight ttf otf google fontshare icons pack override shape label effects stars twinkle glow"
-                    val homeKeywords = "home widgets focus timer calendar favorites hidden restore rename labels icons animation reduce search ranking"
-                    val interactionKeywords = "gestures swipe double tap long press two finger quick settings notification dots"
-                    val systemKeywords = "backup restore export import about licenses version"
+                    val previewClock = remember { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) }
 
                     val wallpaperLabel = when (state.prefs.wallpaperId) {
                         WallpaperPresets.GALLERY -> "Gallery"
-                        WallpaperPresets.AURORA_NEBULA -> "Aurora Nebula"
-                        WallpaperPresets.MIDNIGHT_IRIS -> "Midnight Iris"
-                        WallpaperPresets.ELECTRIC_HORIZON -> "Electric Horizon"
-                        WallpaperPresets.SOLID -> "Solid"
-                        else -> "Obsidian Ridge"
+                        WallpaperPresets.SOLID -> "Pure OLED"
+                        WallpaperPresets.AURORA_NEBULA -> "Nebula"
+                        WallpaperPresets.MIDNIGHT_IRIS -> "Iris"
+                        WallpaperPresets.ELECTRIC_HORIZON -> "Horizon"
+                        else -> "Ridge"
                     }
                     val fontLabel = if (state.prefs.fontFamily == AppFontFamily.CUSTOM) {
                         state.prefs.customFontName ?: "Custom Font"
                     } else state.prefs.fontFamily.displayName
-                    val activeEffectsCount = listOf(
-                        state.prefs.starParticlesEnabled,
-                        state.prefs.twinkleEnabled,
-                        state.prefs.glowEffectsEnabled,
-                        state.prefs.clockAnimationsEnabled,
-                        state.prefs.listAnimationsEnabled,
-                        state.prefs.ambientBackgroundEffectsEnabled,
-                    ).count { it }
                     val hiddenCount = remember(state.allApps) { state.allApps.count { it.isHidden } }
+                    val activeGestureCount = state.gestures.count { it.actionType != GestureActionType.NONE }
 
                     Column(modifier = Modifier.fillMaxSize()) {
-                        AetherTopBar(
-                            title = "Settings",
-                            onBack = onBack,
-                            trailingMono = "v$appVersion",
-                        )
+                        // Top bar: ← Home      v2.0.0
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AetherSpacing.PageMargin, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clickable(role = Role.Button, onClick = onBack)
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(DsR.drawable.ic_aether_back),
+                                    contentDescription = "Back to home",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = "Home",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Text(
+                                text = "Aether v$appVersion",
+                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = AetherSpacing.PageMargin),
+                                .verticalScroll(hubScrollState)
+                                .padding(horizontal = 24.dp),
                         ) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Aether System",
+                                style = MaterialTheme.typography.displayLarge.copy(
+                                    fontSize = 32.sp,
+                                    lineHeight = 36.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-1.0).sp,
+                                ),
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Direct visual controls for typography, surfaces, and focus.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            Spacer(modifier = Modifier.height(16.dp))
                             AetherSearchPill(
                                 placeholder = "Search settings…",
                                 query = searchQuery,
                                 onQueryChange = { searchQuery = it },
                                 onClear = { searchQuery = "" },
                             )
-                            Spacer(modifier = Modifier.height(18.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                            if (q.isEmpty() || appearanceKeywords.contains(q)) {
-                                AetherSectionHeader(title = "Personalize")
-                                AetherSettingsRow(
-                                    title = "Home & Drawer",
-                                    subtitle = "${state.prefs.homeClockStyle.label} clock · ${state.prefs.drawerLayoutMode.label} drawer · ${state.prefs.folderStyle.label} folders",
-                                    leadingIconRes = DsR.drawable.ic_aether_apps,
-                                    leadingTint = AetherThemeTokens.colors.accent,
-                                    onClick = { page = SettingsPage.HOME_DRAWER },
-                                )
-                                AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Wallpapers & Appearance",
-                                    subtitle = "Home: $wallpaperLabel · ${state.wallpaperLibrary.size} saved · blur & colors",
-                                    leadingIconRes = DsR.drawable.ic_aether_apps,
-                                    leadingTint = AetherThemeTokens.colors.cyan,
-                                    onClick = { page = SettingsPage.WALLPAPERS },
-                                )
-                                AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Fonts & Typography",
-                                    subtitle = "$fontLabel · ${state.prefs.fontWeight.label} · Download & import",
-                                    leadingIconRes = DsR.drawable.ic_aether_edit,
-                                    leadingTint = AetherThemeTokens.colors.lavender,
+                            // 1. Typography (with live inline clock preview)
+                            if (q.isEmpty() || "typography fonts weight ttf otf google fontshare".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Typography",
+                                    trailingMono = "$fontLabel · ${state.prefs.fontWeight.weightValue}",
+                                    description = "Adjust variable weight, optical scale, bundled Google Fonts, and custom TTF/OTF imports.",
                                     onClick = { page = SettingsPage.FONTS },
+                                    preview = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                text = previewClock,
+                                                style = AetherThemeTokens.extraTypography.clockDisplayHero.copy(
+                                                    fontSize = 28.sp,
+                                                    lineHeight = 32.sp,
+                                                ),
+                                                color = MaterialTheme.colorScheme.onBackground,
+                                            )
+                                            Text(
+                                                text = if (state.prefs.fontApplyScope.name == "ALL") "Global typeface" else "Clock only",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
                                 )
                                 AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Icons & Packs",
-                                    subtitle = "${state.prefs.iconMaskShape.name.lowercase().replaceFirstChar { it.uppercase() }} · ${state.installedIconPacks.size} packs · ${state.prefs.iconOverrides.size} overrides",
-                                    leadingIconRes = DsR.drawable.ic_aether_apps,
-                                    leadingTint = AetherThemeTokens.colors.violet,
-                                    onClick = { page = SettingsPage.ICONS },
-                                )
-                                AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Theme & Colors",
-                                    subtitle = "${if (state.prefs.useWallpaperAccent) "Wallpaper Match" else state.prefs.accentPalette.displayName} · ${state.prefs.themePolarity.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                                    leadingIconRes = DsR.drawable.ic_aether_settings,
-                                    leadingTint = AetherThemeTokens.colors.accent,
-                                    onClick = { page = SettingsPage.THEME },
-                                )
-                                AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Visual Effects",
-                                    subtitle = "$activeEffectsCount independent effects active",
-                                    leadingIconRes = DsR.drawable.ic_aether_settings,
-                                    leadingTint = AetherThemeTokens.colors.indigo,
-                                    onClick = { page = SettingsPage.EFFECTS },
-                                )
-                                Spacer(modifier = Modifier.height(18.dp))
                             }
 
-                            if (q.isEmpty() || homeKeywords.contains(q)) {
-                                AetherSectionHeader(title = "Experience")
-                                AetherSettingsRow(
-                                    title = "App Management",
-                                    subtitle = "$hiddenCount hidden · manage labels, favorites & restore",
-                                    leadingIconRes = DsR.drawable.ic_aether_eye_off,
-                                    leadingTint = AetherThemeTokens.colors.lavender,
-                                    onClick = { page = SettingsPage.APP_MANAGEMENT },
+                            // 2. Iconography (with monochrome stroke strip preview)
+                            if (q.isEmpty() || "iconography icons pack override shape label".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Iconography",
+                                    trailingMono = state.prefs.iconMaskShape.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    description = "Unified 1.75px stroke icons, external icon packs, and per-app overrides.",
+                                    onClick = { page = SettingsPage.ICONS },
+                                    preview = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                                listOf(
+                                                    DsR.drawable.ic_aether_search,
+                                                    DsR.drawable.ic_aether_folder,
+                                                    DsR.drawable.ic_aether_compass,
+                                                    DsR.drawable.ic_aether_clock,
+                                                ).forEach { res ->
+                                                    Icon(
+                                                        painter = painterResource(res),
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.size(19.dp),
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = "${state.installedIconPacks.size} packs · ${state.prefs.iconOverrides.size} overrides",
+                                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
                                 )
                                 AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "Widgets Hub",
-                                    subtitle = "Device pulse, focus timer & mini calendar",
-                                    leadingIconRes = DsR.drawable.ic_aether_folder,
-                                    leadingTint = AetherThemeTokens.colors.cyan,
+                            }
+
+                            // 3. Wallpaper & OLED (with 3 surface swatches)
+                            if (q.isEmpty() || "wallpaper oled gallery blur dim opacity surface crop".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Wallpaper & OLED",
+                                    trailingMono = if (state.prefs.wallpaperId == WallpaperPresets.SOLID) "Pure OLED" else "${(state.prefs.scrimAlpha * 100).toInt()}% Dim",
+                                    description = "Independent Home and Drawer wallpapers, gallery imports, dimming, and optical blur.",
+                                    onClick = { page = SettingsPage.WALLPAPERS },
+                                    preview = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                listOf(Color(0xFF08090B), Color(0xFF101214), Color(0xFF1D2126)).forEach { swatch ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(30.dp)
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .background(swatch)
+                                                            .border(1.dp, AetherThemeTokens.colors.divider, RoundedCornerShape(8.dp)),
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = "$wallpaperLabel · ${state.wallpaperLibrary.size} saved",
+                                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 4. Widgets & Canvas
+                            if (q.isEmpty() || "widgets canvas timer calendar pulse".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Widgets & Canvas",
+                                    trailingMono = state.prefs.homeWidgetPosition.label,
+                                    description = "Live device pulse, focus countdown timer, and minimal calendar.",
                                     onClick = onOpenWidgets,
                                 )
                                 AetherHairlineDivider()
+                            }
+
+                            // 5. Home & Drawer
+                            if (q.isEmpty() || "home drawer clock grid list columns sort categories spacing labels folders".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Home & Drawer",
+                                    trailingMono = state.prefs.drawerSortMode.label,
+                                    description = "Clock styles, grid columns, text size, section spacing, categories, and folder previews.",
+                                    onClick = { page = SettingsPage.HOME_DRAWER },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 6. Theme & Colors
+                            if (q.isEmpty() || "theme colors dark light system cobalt monochrome accent".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Theme & Accent",
+                                    trailingMono = state.prefs.themePolarity.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    description = "OLED Dark, Swiss Paper Light, and restrained single-accent palettes.",
+                                    onClick = { page = SettingsPage.THEME },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 7. Gestures & Interaction
+                            if (q.isEmpty() || "gestures swipe double tap long press pinch motion animation haptic".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Gestures & Interaction",
+                                    trailingMono = if (!state.prefs.gesturesEnabled) "Paused" else "$activeGestureCount active",
+                                    description = "8 configurable home gestures, edge-safe guards, animation intensity, and haptics.",
+                                    onClick = { page = SettingsPage.GESTURES },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 8. Visual Effects
+                            if (q.isEmpty() || "effects stars twinkle glow shadow ambient".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Visual Effects",
+                                    trailingMono = "Optional",
+                                    description = "Independent ambient washes, clock animations, and particle toggles.",
+                                    onClick = { page = SettingsPage.EFFECTS },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 9. App Management
+                            if (q.isEmpty() || "app management hidden vault favorites custom order rename info uninstall".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "App Management",
+                                    trailingMono = "$hiddenCount hidden",
+                                    description = "Hidden vault, home & drawer favorite ordering, custom drawer order, labels, and app info.",
+                                    onClick = { page = SettingsPage.APP_MANAGEMENT },
+                                )
+                                AetherHairlineDivider()
+                            }
+
+                            // 10. System & Privacy controls
+                            if (q.isEmpty() || "notification dots search ranking backup restore about".contains(q)) {
                                 AetherSettingsRow(
-                                    title = "Reduce animations",
-                                    subtitle = "Instant crisp transitions across screens.",
+                                    title = "Notification dots",
+                                    subtitle = if (notifGranted) "Active · in-memory only" else "Optional · tap to grant access",
+                                    onClick = { context.startActivity(NotificationBadgeStore.createAccessSettingsIntent()) },
                                     trailingContent = {
                                         AetherSwitch(
-                                            checked = state.prefs.reduceAnimations,
-                                            onCheckedChange = viewModel::setReduceAnimations,
+                                            checked = state.prefs.notificationDotsEnabled,
+                                            onCheckedChange = viewModel::setNotificationDotsEnabled,
                                         )
                                     },
                                 )
@@ -264,60 +420,42 @@ fun SettingsScreen(
                                         )
                                     },
                                 )
-                                Spacer(modifier = Modifier.height(18.dp))
-                            }
-
-                            if (q.isEmpty() || interactionKeywords.contains(q)) {
-                                AetherSectionHeader(title = "Interaction")
-                                AetherSettingsRow(
-                                    title = "Gestures & Shortcuts",
-                                    subtitle = "${state.gestures.size} triggers configured",
-                                    leadingIconRes = DsR.drawable.ic_aether_edit,
-                                    leadingTint = AetherThemeTokens.colors.accent,
-                                    onClick = { page = SettingsPage.GESTURES },
-                                )
                                 AetherHairlineDivider()
                                 AetherSettingsRow(
-                                    title = "Notification Dots",
-                                    subtitle = if (notifGranted) "Listener active · in-memory only" else "Optional · tap to grant access",
-                                    onClick = {
-                                        context.startActivity(NotificationBadgeStore.createAccessSettingsIntent())
-                                    },
-                                    trailingContent = {
-                                        AetherSwitch(
-                                            checked = state.prefs.notificationDotsEnabled,
-                                            onCheckedChange = viewModel::setNotificationDotsEnabled,
-                                        )
-                                    },
-                                )
-                                Spacer(modifier = Modifier.height(18.dp))
-                            }
-
-                            if (q.isEmpty() || systemKeywords.contains(q)) {
-                                AetherSectionHeader(title = "System")
-                                AetherSettingsRow(
                                     title = "Backup & Restore",
-                                    subtitle = "Local versioned JSON snapshot",
-                                    leadingIconRes = DsR.drawable.ic_aether_folder,
-                                    leadingTint = AetherThemeTokens.colors.lavender,
+                                    subtitle = "Validated local JSON snapshot.",
                                     onClick = { page = SettingsPage.BACKUP },
                                 )
                                 AetherHairlineDivider()
-                                AetherSettingsRow(
-                                    title = "About Aether",
-                                    subtitle = "Version, licenses & privacy pledge",
-                                    leadingIconRes = DsR.drawable.ic_aether_lock,
-                                    leadingTint = AetherThemeTokens.colors.cyan,
-                                    onClick = { page = SettingsPage.ABOUT },
-                                )
-                                Spacer(modifier = Modifier.height(22.dp))
                             }
 
+                            Spacer(modifier = Modifier.height(14.dp))
+                        }
+
+                        // Clean footer bar matching Stitch reference: Hidden Vault (N)    About Aether
+                        AetherHairlineDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(
-                                text = "Offline-first · Zero tracking · Network used only for font downloads",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AetherThemeTokens.colors.disabledContent,
-                                modifier = Modifier.padding(bottom = 28.dp, start = 4.dp),
+                                text = "Hidden Vault ($hiddenCount)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) { page = SettingsPage.APP_MANAGEMENT }
+                                    .padding(vertical = 4.dp),
+                            )
+                            Text(
+                                text = "About Aether",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .clickable(role = Role.Button) { page = SettingsPage.ABOUT }
+                                    .padding(vertical = 4.dp),
                             )
                         }
                     }
@@ -327,10 +465,12 @@ fun SettingsScreen(
 
         AnimatedVisibility(
             visible = state.wallpaperPreview != null,
-            enter = if (reduceAnim) fadeIn(tween(0))
-            else fadeIn(tween(200)) + scaleIn(initialScale = 0.96f, animationSpec = tween(220)),
-            exit = if (reduceAnim) fadeOut(tween(0))
-            else fadeOut(tween(160)) + scaleOut(targetScale = 0.97f, animationSpec = tween(160)),
+            enter = if (effectiveReduceAnim) fadeIn(tween(0))
+            else fadeIn(tween(AetherTransitions.scaledMs(200, animationScale))) +
+                scaleIn(initialScale = 0.96f, animationSpec = tween(AetherTransitions.scaledMs(220, animationScale))),
+            exit = if (effectiveReduceAnim) fadeOut(tween(0))
+            else fadeOut(tween(AetherTransitions.scaledMs(160, animationScale))) +
+                scaleOut(targetScale = 0.97f, animationSpec = tween(AetherTransitions.scaledMs(160, animationScale))),
             modifier = Modifier.fillMaxSize(),
         ) {
             state.wallpaperPreview?.let { session ->
@@ -355,6 +495,56 @@ fun SettingsScreen(
                     onCancel = viewModel::cancelWallpaperPreview,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EditorialSettingsSection(
+    title: String,
+    trailingMono: String,
+    description: String,
+    onClick: () -> Unit,
+    preview: (@Composable () -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = trailingMono,
+                style = AetherThemeTokens.extraTypography.monoSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (preview != null) {
+            Spacer(modifier = Modifier.height(4.dp))
+            preview()
         }
     }
 }

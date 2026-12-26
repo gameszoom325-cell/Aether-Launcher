@@ -96,11 +96,36 @@ class AppCatalogRepository @Inject constructor(
         .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
 
+    val usageStats: Flow<Map<String, AppUsageStat>> = launchHistoryDao.observeAggregatedStats()
+        .map { rows ->
+            rows.associate { row ->
+                row.appKey to AppUsageStat(
+                    appKey = row.appKey,
+                    launchCount = row.launchCount,
+                    lastLaunchedMs = row.lastLaunchedMs,
+                )
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .distinctUntilChanged()
+
     suspend fun reorderHomeFavorites(orderedKeys: List<String>) {
         withContext(Dispatchers.IO) {
+            val clean = orderedKeys.filter { it.isNotBlank() }.distinct()
             database.withTransaction {
-                orderedKeys.forEachIndexed { index, key ->
+                clean.forEachIndexed { index, key ->
                     appEntryDao.updateHomePin(key, pinned = true, rank = index)
+                }
+            }
+        }
+    }
+
+    suspend fun reorderDrawerFavorites(orderedKeys: List<String>) {
+        withContext(Dispatchers.IO) {
+            val clean = orderedKeys.filter { it.isNotBlank() }.distinct()
+            database.withTransaction {
+                clean.forEachIndexed { index, key ->
+                    appEntryDao.updateDrawerPin(key, pinned = true, rank = index)
                 }
             }
         }

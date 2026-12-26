@@ -616,16 +616,16 @@ class SettingsViewModel @Inject constructor(
                 preferencesRepository.setDrawerSameAsHome(true)
             }
             preferencesRepository.resetWallpaperFraming(target)
-            wallpaperMessageFlow.value = "Reset to default Aurora wallpaper."
+            wallpaperMessageFlow.value = "Reset to default Pure OLED wallpaper."
         }
     }
 
     private fun presetAccentColors(wallpaperId: String): Pair<Long, Long> = when (wallpaperId) {
-        WallpaperPresets.MIDNIGHT_IRIS -> 0xFFA78BFAL to 0xFF818CF8L
-        WallpaperPresets.ELECTRIC_HORIZON -> 0xFF22D3EEL to 0xFF3B82F6L
-        WallpaperPresets.OBSIDIAN_RIDGE -> 0xFF60A5FAL to 0xFFA78BFAL
-        WallpaperPresets.SOLID -> 0xFF4F9EFFL to 0xFF22D3EEL
-        else -> 0xFF4F9EFFL to 0xFF8B5CF6L
+        WallpaperPresets.MIDNIGHT_IRIS -> 0xFF60A5FAL to 0xFF2563EBL
+        WallpaperPresets.ELECTRIC_HORIZON -> 0xFF0EA5E9L to 0xFF2563EBL
+        WallpaperPresets.OBSIDIAN_RIDGE -> 0xFF60A5FAL to 0xFF2563EBL
+        WallpaperPresets.SOLID -> 0xFF2563EBL to 0xFF2563EBL
+        else -> 0xFF2563EBL to 0xFF2563EBL
     }
 
     fun setGradientVignetteEnabled(enabled: Boolean) {
@@ -682,6 +682,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setHapticGesturesEnabled(enabled: Boolean) {
         viewModelScope.launch { preferencesRepository.setHapticGesturesEnabled(enabled) }
+    }
+
+    fun setGesturesEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferencesRepository.setGesturesEnabled(enabled) }
+    }
+
+    fun setAnimationIntensity(intensity: app.aether.core.model.AnimationIntensity) {
+        viewModelScope.launch { preferencesRepository.setAnimationIntensity(intensity) }
     }
 
     fun cycleGestureAction(trigger: GestureTrigger, current: GestureActionType) {
@@ -858,6 +866,80 @@ class SettingsViewModel @Inject constructor(
             appCatalogRepository.setHomePin(appKey, pinned, rank)
         }
     }
+
+    fun setAppDrawerPin(appKey: String, pinned: Boolean) {
+        viewModelScope.launch {
+            val rank = if (pinned) uiState.value.allApps.count { it.isPinnedDrawer } else -1
+            appCatalogRepository.setDrawerPin(appKey, pinned, rank)
+        }
+    }
+
+    fun moveHomeFavorite(appKey: String, delta: Int) {
+        val current = uiState.value.allApps
+            .filter { it.isPinnedHome && !it.isHidden }
+            .sortedWith(compareBy<app.aether.core.model.AppEntry> { it.homeRank }.thenBy { it.displayLabel.lowercase() })
+            .map { it.key }
+            .toMutableList()
+        val idx = current.indexOf(appKey)
+        val target = idx + delta
+        if (idx < 0 || target !in current.indices) return
+        val moved = current.removeAt(idx)
+        current.add(target, moved)
+        viewModelScope.launch { appCatalogRepository.reorderHomeFavorites(current) }
+    }
+
+    fun moveDrawerFavorite(appKey: String, delta: Int) {
+        val current = uiState.value.allApps
+            .filter { it.isPinnedDrawer && !it.isHidden }
+            .sortedWith(compareBy<app.aether.core.model.AppEntry> { it.drawerRank }.thenBy { it.displayLabel.lowercase() })
+            .map { it.key }
+            .toMutableList()
+        val idx = current.indexOf(appKey)
+        val target = idx + delta
+        if (idx < 0 || target !in current.indices) return
+        val moved = current.removeAt(idx)
+        current.add(target, moved)
+        viewModelScope.launch { appCatalogRepository.reorderDrawerFavorites(current) }
+    }
+
+    fun setDrawerLabelScale(scale: Float) {
+        viewModelScope.launch { preferencesRepository.setDrawerLabelScale(scale) }
+    }
+
+    fun setDrawerSectionSpacingDp(spacingDp: Int) {
+        viewModelScope.launch { preferencesRepository.setDrawerSectionSpacingDp(spacingDp) }
+    }
+
+    fun setDrawerShowCategories(show: Boolean) {
+        viewModelScope.launch { preferencesRepository.setDrawerShowCategories(show) }
+    }
+
+    fun moveCustomDrawerApp(appKey: String, delta: Int) {
+        val saved = uiState.value.prefs.drawerCustomOrder
+        val rankMap = saved.withIndex().associate { (i, k) -> k to i }
+        val current = uiState.value.allApps
+            .filter { !it.isHidden }
+            .sortedWith(
+                compareBy<app.aether.core.model.AppEntry> { rankMap[it.key] ?: Int.MAX_VALUE }
+                    .thenBy { it.displayLabel.lowercase() },
+            )
+            .map { it.key }
+            .toMutableList()
+        val idx = current.indexOf(appKey)
+        val target = idx + delta
+        if (idx < 0 || target !in current.indices) return
+        val moved = current.removeAt(idx)
+        current.add(target, moved)
+        viewModelScope.launch { preferencesRepository.setDrawerCustomOrder(current) }
+    }
+
+    fun resetDrawerCustomOrder() {
+        viewModelScope.launch { preferencesRepository.setDrawerCustomOrder(emptyList()) }
+    }
+
+    fun openAppInfo(app: app.aether.core.model.AppEntry) = appCatalogRepository.openAppInfo(app)
+
+    fun requestUninstall(app: app.aether.core.model.AppEntry) = appCatalogRepository.requestUninstall(app)
 
     fun renameAppLabel(appKey: String, customLabel: String?) {
         viewModelScope.launch { appCatalogRepository.setCustomLabel(appKey, customLabel) }

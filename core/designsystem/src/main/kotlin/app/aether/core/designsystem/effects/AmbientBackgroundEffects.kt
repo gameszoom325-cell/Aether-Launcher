@@ -83,20 +83,19 @@ fun AetherAmbientEffectsOverlay(
                     val m = max(size.width, size.height)
                     val topAura = if (config.ambientBackgroundEffectsEnabled) {
                         Brush.verticalGradient(
-                            0f to AetherColors.Indigo.copy(alpha = if (isDarkBackdrop) 0.10f else 0.05f),
-                            0.24f to Color.Transparent,
+                            0f to AetherColors.Cobalt.copy(alpha = if (isDarkBackdrop) 0.06f else 0.03f),
+                            0.22f to Color.Transparent,
                         )
                     } else null
 
                     val clockGlow = if (config.glowEffectsEnabled) {
                         Brush.radialGradient(
                             colors = listOf(
-                                AetherColors.CyberCyan.copy(alpha = if (isDarkBackdrop) 0.12f else 0.06f),
-                                AetherColors.Violet.copy(alpha = if (isDarkBackdrop) 0.07f else 0.04f),
+                                AetherColors.Cobalt.copy(alpha = if (isDarkBackdrop) 0.08f else 0.04f),
                                 Color.Transparent,
                             ),
                             center = Offset(size.width * 0.24f, size.height * 0.16f),
-                            radius = m * 0.44f,
+                            radius = m * 0.36f,
                         )
                     } else null
 

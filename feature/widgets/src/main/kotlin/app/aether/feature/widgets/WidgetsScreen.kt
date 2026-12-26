@@ -3,8 +3,8 @@ package app.aether.feature.widgets
 import android.app.ActivityManager
 import android.content.Context
 import android.os.BatteryManager
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,8 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -76,7 +76,6 @@ fun WidgetsScreen(
     onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val darkBg = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
 
     val memoryInfo = remember(context) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
@@ -120,15 +119,7 @@ fun WidgetsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = if (darkBg) {
-                        listOf(Color(0xFF0A112D), Color(0xFF060A18), Color(0xFF100E2E))
-                    } else {
-                        listOf(Color(0xFFECF2FF), Color(0xFFF3F6FF), Color(0xFFEEEAFF))
-                    },
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
@@ -136,7 +127,7 @@ fun WidgetsScreen(
                 .safeDrawingPadding(),
         ) {
             AetherTopBar(
-                title = "Widgets",
+                title = "Widget Canvas",
                 onBack = onBack,
                 trailingMono = todayHeader,
             )
@@ -147,56 +138,121 @@ fun WidgetsScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp),
             ) {
-                // 1. Live Device Pulse (open metric columns, zero boxes!)
-                AetherSectionHeader(title = "Device Pulse")
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    MetricReadout(
-                        label = "MEMORY",
-                        value = String.format(Locale.US, "%.1f GB", memoryInfo.first),
-                        detail = String.format(Locale.US, "of %.1f GB", memoryInfo.second),
-                        accent = AetherThemeTokens.colors.cyan,
-                    )
-                    MetricReadout(
-                        label = "BATTERY",
-                        value = "$batteryPct%",
-                        detail = if (batteryPct <= 20) "Low" else "Healthy",
-                        accent = if (batteryPct <= 20) AetherColors.Warning else AetherColors.Success,
-                    )
-                    MetricReadout(
-                        label = "MODE",
-                        value = "Offline",
-                        detail = "Zero net",
-                        accent = AetherThemeTokens.colors.lavender,
-                    )
-                }
-                Spacer(modifier = Modifier.height(14.dp))
-                // Luminous linear RAM bar
+                // Dotted Widget Canvas Grid Preview matching Stitch reference
+                val dotColor = MaterialTheme.colorScheme.outlineVariant
+                val accent = AetherThemeTokens.colors.accent
+                val surfaceCard = MaterialTheme.colorScheme.surface
+                val canvasShape = RoundedCornerShape(16.dp)
+                val widgetShape = RoundedCornerShape(12.dp)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(5.dp)
+                        .clip(canvasShape)
+                        .background(surfaceCard)
+                        .border(1.dp, AetherThemeTokens.colors.divider, canvasShape)
+                        .drawWithCache {
+                            val step = 20.dp.toPx()
+                            val dotR = 1.dp.toPx()
+                            onDrawBehind {
+                                var y = step
+                                while (y < size.height) {
+                                    var x = step
+                                    while (x < size.width) {
+                                        drawCircle(dotColor, radius = dotR, center = Offset(x, y))
+                                        x += step
+                                    }
+                                    y += step
+                                }
+                            }
+                        }
+                        .padding(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Home Grid",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = "Snap 4×4",
+                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(widgetShape)
+                                .background(MaterialTheme.colorScheme.background)
+                                .border(1.dp, accent, widgetShape)
+                                .padding(14.dp),
+                        ) {
+                            Column {
+                                Text(
+                                    text = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
+                                    style = AetherThemeTokens.extraTypography.clockDisplayHero.copy(fontSize = 30.sp, lineHeight = 32.sp),
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Text(
+                                    text = "${today.format(DAY_FMT)} · Offline ready",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            MiniCanvasTile(
+                                title = "MEMORY",
+                                value = String.format(Locale.US, "%.1f GB", memoryInfo.first),
+                                subtitle = String.format(Locale.US, "of %.0f GB", memoryInfo.second),
+                                modifier = Modifier.weight(1f),
+                            )
+                            MiniCanvasTile(
+                                title = "BATTERY",
+                                value = "$batteryPct%",
+                                subtitle = if (batteryPct <= 20) "Low" else "Healthy",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // Linear RAM bar (solid cobalt, zero rainbow gradient)
+                AetherSectionHeader(
+                    title = "Memory Usage",
+                    trailingMono = "${(memoryInfo.third * 100).toInt()}%",
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                        .background(MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(memoryInfo.third)
-                            .height(5.dp)
+                            .height(3.dp)
                             .clip(CircleShape)
-                            .background(AetherThemeTokens.colors.accentBrush),
+                            .background(AetherThemeTokens.colors.accent),
                     )
                 }
 
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(24.dp))
                 AetherHairlineDivider()
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // 2. Interactive Focus Timer with circular Aurora arc
-                AetherSectionHeader(title = "Focus Timer", trailingMono = "${presetMinutes}M")
+                // Interactive Focus Timer with crisp solid cobalt arc
+                AetherSectionHeader(title = "Focus Timer", trailingMono = "${presetMinutes}m")
                 Spacer(modifier = Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -204,18 +260,16 @@ fun WidgetsScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                 ) {
                     Box(
-                        modifier = Modifier.size(124.dp),
+                        modifier = Modifier.size(116.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)
-                        val startCol = AetherThemeTokens.colors.cyan
-                        val endCol = AetherThemeTokens.colors.violet
+                        val track = MaterialTheme.colorScheme.outlineVariant
+                        val arcColor = AetherThemeTokens.colors.accent
                         Spacer(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .drawWithCache {
-                                    val stroke = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
-                                    val arcBrush = Brush.sweepGradient(listOf(startCol, endCol, startCol))
+                                    val stroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                                     onDrawBehind {
                                         drawArc(
                                             color = track,
@@ -225,7 +279,7 @@ fun WidgetsScreen(
                                             style = stroke,
                                         )
                                         drawArc(
-                                            brush = arcBrush,
+                                            color = arcColor,
                                             startAngle = -90f,
                                             sweepAngle = 360f * timerProgress,
                                             useCenter = false,
@@ -237,8 +291,8 @@ fun WidgetsScreen(
                         Text(
                             text = String.format(Locale.US, "%02d:%02d", mm, ss),
                             style = AetherThemeTokens.extraTypography.monoMedium.copy(
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Medium,
                             ),
                             color = MaterialTheme.colorScheme.onBackground,
                         )
@@ -380,31 +434,39 @@ fun WidgetsScreen(
 }
 
 @Composable
-private fun MetricReadout(
-    label: String,
+private fun MiniCanvasTile(
+    title: String,
     value: String,
-    detail: String,
-    accent: Color,
+    subtitle: String,
+    modifier: Modifier = Modifier,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val tileShape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(tileShape)
+            .background(MaterialTheme.colorScheme.background)
+            .border(1.dp, AetherThemeTokens.colors.divider, tileShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
         Text(
-            text = label,
+            text = title,
             style = AetherThemeTokens.extraTypography.monoSmall.copy(
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 letterSpacing = 1.2.sp,
             ),
-            color = accent,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineMedium.copy(
+            style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 22.sp,
+                fontSize = 18.sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-            text = detail,
+            text = subtitle,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

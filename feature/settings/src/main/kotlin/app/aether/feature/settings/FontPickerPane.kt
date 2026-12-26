@@ -111,6 +111,13 @@ private fun AppFontFamily.toFontOption(): AetherFontOption = when (this) {
     AppFontFamily.JERSEY_15 -> AetherFontOption.JERSEY_15
     AppFontFamily.METAL_MANIA -> AetherFontOption.METAL_MANIA
     AppFontFamily.PLAYWRITE_FR_TRAD_GUIDES -> AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES
+    AppFontFamily.BEBAS_NEUE -> AetherFontOption.BEBAS_NEUE
+    AppFontFamily.CAVEAT -> AetherFontOption.CAVEAT
+    AppFontFamily.CORINTHIA -> AetherFontOption.CORINTHIA
+    AppFontFamily.EDU_VIC_WA_NT_HAND -> AetherFontOption.EDU_VIC_WA_NT_HAND
+    AppFontFamily.LOBSTER_TWO -> AetherFontOption.LOBSTER_TWO
+    AppFontFamily.PLAYWRITE_NZ_GUIDES -> AetherFontOption.PLAYWRITE_NZ_GUIDES
+    AppFontFamily.SMOOCH_SANS -> AetherFontOption.SMOOCH_SANS
     AppFontFamily.CUSTOM -> AetherFontOption.CUSTOM
 }
 
@@ -187,23 +194,14 @@ internal fun FontPickerPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            // Luminous live preview header
+            // Clean Swiss live preview header
             AnimatedContent(
                 targetState = Triple(activeFont, activeWeight, state.prefs.customFontVersion),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "font_header_preview",
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                AetherThemeTokens.colors.accent.copy(alpha = 0.14f),
-                                AetherThemeTokens.colors.violet.copy(alpha = 0.06f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .padding(top = 10.dp, bottom = 18.dp),
+                    .padding(top = 8.dp, bottom = 18.dp),
             ) { (font, weight, _) ->
                 val activeLabel = if (font == AppFontFamily.CUSTOM) {
                     state.prefs.customFontName ?: "Custom Font"

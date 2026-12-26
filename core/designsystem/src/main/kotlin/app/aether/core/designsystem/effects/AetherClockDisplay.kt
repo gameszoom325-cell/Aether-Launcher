@@ -110,11 +110,15 @@ fun AetherClockDisplay(
             )
         }
     }
-    val colonStyle = remember(heroStyle) { heroStyle.copy(fontWeight = FontWeight.Medium) }
+    val colonStyle = remember(heroStyle) { heroStyle.copy(fontWeight = FontWeight.Light) }
     val dateStyle = remember(baseDate, shadow) {
-        baseDate.copy(shadow = shadow, letterSpacing = 2.0.sp, fontSize = 11.sp)
+        baseDate.copy(
+            shadow = shadow,
+            letterSpacing = 0.sp,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Normal,
+        )
     }
-    val upperDateText = remember(dateText) { dateText.uppercase() }
 
     Column(modifier = modifier) {
         when (styleOption) {
@@ -143,10 +147,10 @@ fun AetherClockDisplay(
                     Text(
                         text = ":",
                         style = colonStyle,
-                        color = accentColor,
+                        color = primaryColor,
                         modifier = Modifier.graphicsLayer {
                             // Deferred read: ONLY this GPU layer invalidates, zero recompositions!
-                            alpha = colonAlphaState?.value ?: 0.92f
+                            alpha = colonAlphaState?.value ?: 0.85f
                         },
                     )
                     AnimatedClockSegment(
@@ -158,10 +162,10 @@ fun AetherClockDisplay(
                 }
             }
         }
-        if (showDate && upperDateText.isNotBlank()) {
-            Spacer(modifier = Modifier.height(if (styleOption == ClockStyleOption.MINIMAL) 4.dp else 6.dp))
+        if (showDate && dateText.isNotBlank()) {
+            Spacer(modifier = Modifier.height(if (styleOption == ClockStyleOption.MINIMAL) 2.dp else 4.dp))
             Text(
-                text = upperDateText,
+                text = dateText,
                 style = dateStyle,
                 color = secondaryColor,
             )

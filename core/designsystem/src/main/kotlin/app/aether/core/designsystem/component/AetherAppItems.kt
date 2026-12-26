@@ -83,22 +83,14 @@ fun AetherIconTile(
 fun AetherNotificationDot(
     modifier: Modifier = Modifier,
     color: Color = AetherThemeTokens.colors.notificationDot,
-    size: Dp = 8.dp,
+    size: Dp = 6.dp,
 ) {
     Box(
         modifier = modifier
-            .size(size + 6.dp)
+            .size(size)
             .clip(CircleShape)
-            .background(color.copy(alpha = 0.24f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(CircleShape)
-                .background(color),
-        )
-    }
+            .background(color),
+    )
 }
 
 @Composable
@@ -110,13 +102,13 @@ fun AetherFavoriteAppRow(
     iconBitmap: ImageBitmap? = null,
     @DrawableRes fallbackIconRes: Int? = null,
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
-    iconContainerColor: Color = AetherThemeTokens.colors.iconChipContainer,
+    iconContainerColor: Color = Color.Transparent,
     iconBorderColor: Color = Color.Transparent,
     labelColor: Color = MaterialTheme.colorScheme.onBackground,
     secondaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     textShadow: Shadow? = null,
-    iconShape: Shape = CircleShape,
-    iconSize: Dp = 40.dp,
+    iconShape: Shape = AetherShapes.small,
+    iconSize: Dp = 32.dp,
     showLabel: Boolean = true,
     labelScale: Float = 1.0f,
     hasNotification: Boolean = false,
@@ -126,14 +118,13 @@ fun AetherFavoriteAppRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = (iconSize + 12.dp).coerceAtLeast(48.dp))
-            .clip(AetherShapes.large)
+            .heightIn(min = (iconSize + 24.dp).coerceAtLeast(56.dp))
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconBitmap != null || fallbackIconRes != null) {
@@ -146,15 +137,15 @@ fun AetherFavoriteAppRow(
                 containerColor = iconContainerColor,
                 borderColor = iconBorderColor,
             )
-            if (showLabel) Spacer(modifier = Modifier.width(16.dp))
+            if (showLabel) Spacer(modifier = Modifier.width(18.dp))
         }
         if (showLabel) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = (17.5f * labelScale).sp,
-                    letterSpacing = (-0.2).sp,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = (18.5f * labelScale).sp,
+                    letterSpacing = (-0.25).sp,
                     shadow = textShadow,
                 ),
                 color = labelColor,
@@ -175,15 +166,24 @@ fun AetherFavoriteAppRow(
                 Text(
                     text = trailingCount.toString(),
                     style = AetherThemeTokens.extraTypography.monoSmall.copy(shadow = textShadow),
-                    color = AetherThemeTokens.colors.accent,
+                    color = secondaryColor,
                 )
             }
             trailingHint != null -> {
                 Spacer(modifier = Modifier.width(AetherSpacing.Sm))
                 Text(
                     text = trailingHint,
-                    style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
-                    color = AetherThemeTokens.colors.cyan,
+                    style = AetherThemeTokens.extraTypography.monoSmall.copy(shadow = textShadow),
+                    color = secondaryColor,
+                )
+            }
+            else -> {
+                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                Icon(
+                    painter = painterResource(app.aether.core.designsystem.R.drawable.ic_aether_chevron_right),
+                    contentDescription = null,
+                    tint = secondaryColor.copy(alpha = 0.48f),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }

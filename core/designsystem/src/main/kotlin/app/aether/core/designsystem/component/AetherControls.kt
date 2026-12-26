@@ -6,16 +6,18 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,13 +43,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.R
+import app.aether.core.designsystem.theme.AetherShapes
 import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * Fluid pill search input with zero harsh rectangular border.
+ * Editorial hairline search bar — crisp bottom rule, zero pill clutter or neon glow.
  */
 @Composable
 fun AetherSearchPill(
@@ -62,36 +64,51 @@ fun AetherSearchPill(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
-    val bgColor = if (focused) {
-        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f)
-    }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AetherSize.SearchPillHeight)
-            .clip(CircleShape)
-            .background(bgColor)
-            .then(
-                if (onClick != null && onQueryChange == null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else Modifier,
+    val lineColor = if (focused) AetherThemeTokens.colors.accent else AetherThemeTokens.colors.divider
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .then(
+                    if (onClick != null && onQueryChange == null) {
+                        Modifier.clickable(role = Role.Button, onClick = onClick)
+                    } else Modifier,
+                )
+                .padding(horizontal = 2.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_aether_search),
+                contentDescription = null,
+                tint = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
             )
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_aether_search),
-            contentDescription = null,
-            tint = if (focused) AetherThemeTokens.colors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(AetherSize.IconGlyph),
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (onQueryChange != null) {
-                if (query.isEmpty()) {
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (onQueryChange != null) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = onQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(AetherThemeTokens.colors.accent),
+                        keyboardOptions = keyboardOptions,
+                        keyboardActions = keyboardActions,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
                     Text(
                         text = placeholder,
                         style = MaterialTheme.typography.bodyMedium,
@@ -100,51 +117,36 @@ fun AetherSearchPill(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    cursorBrush = SolidColor(AetherThemeTokens.colors.cyan),
-                    keyboardOptions = keyboardOptions,
-                    keyboardActions = keyboardActions,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                Text(
-                    text = placeholder,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            }
+            if (query.isNotEmpty() && onClear != null) {
+                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onClear),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_aether_close),
+                        contentDescription = "Clear search",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
-        if (query.isNotEmpty() && onClear != null) {
-            Spacer(modifier = Modifier.width(AetherSpacing.Sm))
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                    .clickable(role = Role.Button, onClick = onClear),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_aether_close),
-                    contentDescription = "Clear search",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp),
-                )
-            }
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (focused) 1.5.dp else 1.dp)
+                .background(lineColor),
+        )
     }
 }
 
 /**
- * Animated Aurora gradient pill switch (zero stiff box jumps).
+ * Clean cobalt pill toggle switch matching the Stitch Focus & Settings reference.
  */
 @Composable
 fun AetherSwitch(
@@ -155,8 +157,16 @@ fun AetherSwitch(
 ) {
     val thumbOffsetState = animateDpAsState(
         targetValue = if (checked) 20.dp else 0.dp,
-        animationSpec = spring(stiffness = 500f, dampingRatio = 0.78f),
+        animationSpec = spring(stiffness = 520f, dampingRatio = 0.80f),
         label = "switch_thumb",
+    )
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            !enabled -> AetherThemeTokens.colors.disabledContainer
+            checked -> AetherThemeTokens.colors.accent
+            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        label = "switch_track",
     )
     val thumbColor by animateColorAsState(
         targetValue = when {
@@ -166,17 +176,12 @@ fun AetherSwitch(
         },
         label = "switch_color",
     )
-    val trackBrush = if (checked && enabled) {
-        AetherThemeTokens.colors.accentBrush
-    } else {
-        SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f))
-    }
 
     Box(
         modifier = modifier
             .size(width = 48.dp, height = 28.dp)
             .clip(CircleShape)
-            .background(trackBrush)
+            .background(trackColor)
             .clickable(
                 enabled = enabled,
                 role = Role.Switch,
@@ -198,7 +203,7 @@ fun AetherSwitch(
 }
 
 /**
- * Borderless segmented pill control with luminous active capsule.
+ * Handcrafted hairline-outlined segmented selector matching Stitch Typography / Wallpaper / Focus controls.
  */
 @Composable
 fun AetherSegmentedControl(
@@ -208,12 +213,8 @@ fun AetherSegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
@@ -221,10 +222,15 @@ fun AetherSegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 38.dp)
-                    .clip(CircleShape)
-                    .then(
-                        if (selected) Modifier.background(AetherThemeTokens.colors.accentBrush)
-                        else Modifier,
+                    .clip(AetherShapes.small)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.surface,
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (selected) AetherThemeTokens.colors.accent else AetherThemeTokens.colors.divider,
+                        shape = AetherShapes.small,
                     )
                     .clickable(role = Role.Tab) { onSelect(index) }
                     .padding(horizontal = AetherSpacing.Sm, vertical = AetherSpacing.Sm),
@@ -233,9 +239,9 @@ fun AetherSegmentedControl(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     ),
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary
+                    color = if (selected) MaterialTheme.colorScheme.onBackground
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -246,7 +252,7 @@ fun AetherSegmentedControl(
 }
 
 /**
- * Open pill chip with subtle Aurora selected wash.
+ * Clean minimal chip — hairline outline when selected, quiet neutral surface otherwise.
  */
 @Composable
 fun AetherChip(
@@ -258,17 +264,15 @@ fun AetherChip(
     tint: Color = if (selected) AetherThemeTokens.colors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
     onClick: (() -> Unit)? = null,
 ) {
-    val bg = if (selected) {
-        AetherThemeTokens.colors.accent.copy(alpha = 0.18f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.68f)
-    }
+    val bg = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
+    val borderCol = if (selected) AetherThemeTokens.colors.accent else AetherThemeTokens.colors.divider
     Row(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(AetherShapes.small)
             .background(bg)
+            .border(1.dp, borderCol, AetherShapes.small)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -283,9 +287,9 @@ fun AetherChip(
         Text(
             text = label,
             style = if (mono) AetherThemeTokens.extraTypography.monoSmall else MaterialTheme.typography.labelSmall.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            color = if (selected) AetherThemeTokens.colors.accent else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -293,7 +297,7 @@ fun AetherChip(
 }
 
 /**
- * Luminous Aurora gradient pill CTA button.
+ * Solid surgical cobalt primary CTA button (matches Stitch Onboarding Continue button).
  */
 @Composable
 fun AetherPrimaryButton(
@@ -305,22 +309,22 @@ fun AetherPrimaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scaleState = animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = spring(stiffness = 700f, dampingRatio = 0.72f),
+        targetValue = if (pressed && enabled) 0.98f else 1f,
+        animationSpec = spring(stiffness = 700f, dampingRatio = 0.80f),
         label = "btn_scale",
     )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 50.dp)
             .graphicsLayer {
                 scaleX = scaleState.value
                 scaleY = scaleState.value
             }
             .clip(CircleShape)
             .background(
-                if (enabled) AetherThemeTokens.colors.accentBrush
-                else SolidColor(AetherThemeTokens.colors.disabledContainer),
+                if (enabled) AetherThemeTokens.colors.accent
+                else AetherThemeTokens.colors.disabledContainer,
             )
             .clickable(
                 enabled = enabled,
@@ -335,8 +339,7 @@ fun AetherPrimaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (enabled) MaterialTheme.colorScheme.onPrimary
-            else AetherThemeTokens.colors.disabledContent,
+            color = if (enabled) Color.White else AetherThemeTokens.colors.disabledContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -353,20 +356,20 @@ fun AetherSecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scaleState = animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = spring(stiffness = 700f, dampingRatio = 0.72f),
+        targetValue = if (pressed && enabled) 0.98f else 1f,
+        animationSpec = spring(stiffness = 700f, dampingRatio = 0.80f),
         label = "btn2_scale",
     )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 50.dp)
             .graphicsLayer {
                 scaleX = scaleState.value
                 scaleY = scaleState.value
             }
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f))
+            .border(1.dp, AetherThemeTokens.colors.divider, CircleShape)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -380,8 +383,7 @@ fun AetherSecondaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
-            color = if (enabled) MaterialTheme.colorScheme.onSurface
-            else AetherThemeTokens.colors.disabledContent,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else AetherThemeTokens.colors.disabledContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -397,27 +399,20 @@ fun AetherDestructiveButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scaleState = animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(stiffness = 700f, dampingRatio = 0.72f),
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = spring(stiffness = 700f, dampingRatio = 0.80f),
         label = "btnd_scale",
     )
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = 50.dp)
             .graphicsLayer {
                 scaleX = scaleState.value
                 scaleY = scaleState.value
             }
             .clip(CircleShape)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        AetherThemeTokens.colors.destructiveButton,
-                        AetherThemeTokens.colors.destructiveButton.copy(alpha = 0.85f),
-                    ),
-                ),
-            )
+            .background(AetherThemeTokens.colors.destructiveButton)
             .clickable(
                 role = Role.Button,
                 interactionSource = interactionSource,

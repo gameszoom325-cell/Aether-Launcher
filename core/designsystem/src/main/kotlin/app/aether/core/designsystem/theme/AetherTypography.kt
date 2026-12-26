@@ -58,6 +58,20 @@ val Jersey15Family = FontFamily(Font(resId = R.font.jersey_15_regular))
 val MetalManiaFamily = FontFamily(Font(resId = R.font.metal_mania_regular))
 val PlaywriteFrTradGuidesFamily = FontFamily(Font(resId = R.font.playwrite_fr_trad_guides_regular))
 
+val BebasNeueFamily = FontFamily(Font(resId = R.font.bebas_neue_regular))
+val CaveatFamily = variableFamily(R.font.caveat)
+val CorinthiaFamily = FontFamily(
+    Font(resId = R.font.corinthia_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.corinthia_bold, weight = FontWeight.Bold),
+)
+val EduVicWaNtHandFamily = variableFamily(R.font.edu_vic_wa_nt_hand)
+val LobsterTwoFamily = FontFamily(
+    Font(resId = R.font.lobster_two_regular, weight = FontWeight.Normal),
+    Font(resId = R.font.lobster_two_bold, weight = FontWeight.Bold),
+)
+val PlaywriteNzGuidesFamily = FontFamily(Font(resId = R.font.playwrite_nz_guides_regular))
+val SmoochSansFamily = variableFamily(R.font.smooch_sans)
+
 /**
  * Pure UI-layer font selector decoupled from persistence/domain models.
  */
@@ -77,6 +91,13 @@ enum class AetherFontOption {
     JERSEY_15,
     METAL_MANIA,
     PLAYWRITE_FR_TRAD_GUIDES,
+    BEBAS_NEUE,
+    CAVEAT,
+    CORINTHIA,
+    EDU_VIC_WA_NT_HAND,
+    LOBSTER_TWO,
+    PLAYWRITE_NZ_GUIDES,
+    SMOOCH_SANS,
     CUSTOM,
 }
 
@@ -95,6 +116,13 @@ fun AetherFontOption.toDisplayFontFamily(customFont: FontFamily? = null): FontFa
     AetherFontOption.JERSEY_15 -> Jersey15Family
     AetherFontOption.METAL_MANIA -> MetalManiaFamily
     AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES -> PlaywriteFrTradGuidesFamily
+    AetherFontOption.BEBAS_NEUE -> BebasNeueFamily
+    AetherFontOption.CAVEAT -> CaveatFamily
+    AetherFontOption.CORINTHIA -> CorinthiaFamily
+    AetherFontOption.EDU_VIC_WA_NT_HAND -> EduVicWaNtHandFamily
+    AetherFontOption.LOBSTER_TWO -> LobsterTwoFamily
+    AetherFontOption.PLAYWRITE_NZ_GUIDES -> PlaywriteNzGuidesFamily
+    AetherFontOption.SMOOCH_SANS -> SmoochSansFamily
     AetherFontOption.CUSTOM -> customFont ?: PlusJakartaSansFamily
 }
 

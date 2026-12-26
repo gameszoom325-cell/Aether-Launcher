@@ -170,6 +170,9 @@ interface FolderDao {
     @Query("DELETE FROM folder_items WHERE folderId = :folderId AND appKey = :appKey")
     suspend fun deleteFolderItem(folderId: Long, appKey: String)
 
+    @Query("DELETE FROM folder_items WHERE folderId = :folderId")
+    suspend fun deleteFolderItems(folderId: Long)
+
     @Query("DELETE FROM folder_items")
     suspend fun deleteAllFolderItems()
 }
@@ -187,6 +190,15 @@ interface LaunchHistoryDao {
         """,
     )
     suspend fun getAggregatedStats(): List<AggregatedLaunchStatRow>
+
+    @Query(
+        """
+        SELECT appKey, COUNT(*) AS launchCount, MAX(launchedAtMs) AS lastLaunchedMs
+        FROM launch_history
+        GROUP BY appKey
+        """,
+    )
+    fun observeAggregatedStats(): Flow<List<AggregatedLaunchStatRow>>
 
     @Query("SELECT * FROM launch_history GROUP BY appKey ORDER BY MAX(launchedAtMs) DESC LIMIT :limit")
     fun observeRecentAppKeys(limit: Int): Flow<List<LaunchHistoryEntity>>

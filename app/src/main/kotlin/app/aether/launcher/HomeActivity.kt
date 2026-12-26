@@ -25,8 +25,10 @@ import app.aether.core.data.PreferencesRepository
 import app.aether.core.designsystem.component.AetherIconLoader
 import app.aether.core.designsystem.component.LocalAetherIconLoader
 import app.aether.core.designsystem.effects.AetherTransitions
+import app.aether.core.designsystem.effects.LocalAetherAnimationScale
 import app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap
 import app.aether.core.designsystem.effects.LocalDrawerWallpaperBitmap
+import app.aether.core.designsystem.effects.rememberSystemAnimatorScale
 import app.aether.core.designsystem.theme.AetherAccentOption
 import app.aether.core.designsystem.theme.AetherFontOption
 import app.aether.core.designsystem.theme.AetherTheme
@@ -141,6 +143,13 @@ class HomeActivity : ComponentActivity() {
                     AppFontFamily.JERSEY_15 -> AetherFontOption.JERSEY_15
                     AppFontFamily.METAL_MANIA -> AetherFontOption.METAL_MANIA
                     AppFontFamily.PLAYWRITE_FR_TRAD_GUIDES -> AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES
+                    AppFontFamily.BEBAS_NEUE -> AetherFontOption.BEBAS_NEUE
+                    AppFontFamily.CAVEAT -> AetherFontOption.CAVEAT
+                    AppFontFamily.CORINTHIA -> AetherFontOption.CORINTHIA
+                    AppFontFamily.EDU_VIC_WA_NT_HAND -> AetherFontOption.EDU_VIC_WA_NT_HAND
+                    AppFontFamily.LOBSTER_TWO -> AetherFontOption.LOBSTER_TWO
+                    AppFontFamily.PLAYWRITE_NZ_GUIDES -> AetherFontOption.PLAYWRITE_NZ_GUIDES
+                    AppFontFamily.SMOOCH_SANS -> AetherFontOption.SMOOCH_SANS
                     AppFontFamily.CUSTOM -> AetherFontOption.CUSTOM
                 }
             }
@@ -276,10 +285,21 @@ class HomeActivity : ComponentActivity() {
                 else null
             }
 
+            val systemAnimatorScale = rememberSystemAnimatorScale()
+            val effectiveAnimationScale = remember(
+                prefs.reduceAnimations,
+                prefs.animationIntensity,
+                systemAnimatorScale,
+            ) {
+                if (prefs.reduceAnimations || systemAnimatorScale <= 0f) 0f
+                else prefs.animationIntensity.scale * systemAnimatorScale
+            }
+
             CompositionLocalProvider(
                 LocalAetherIconLoader provides iconLoader,
                 LocalCustomWallpaperBitmap provides homeWallpaperBitmap,
                 LocalDrawerWallpaperBitmap provides drawerWallpaperBitmap,
+                LocalAetherAnimationScale provides effectiveAnimationScale,
             ) {
                 AetherTheme(
                     darkTheme = darkTheme,
@@ -295,10 +315,10 @@ class HomeActivity : ComponentActivity() {
                     NavHost(
                         navController = navController,
                         startDestination = startDest,
-                        enterTransition = { AetherTransitions.screenEnter(prefs.reduceAnimations) },
-                        exitTransition = { AetherTransitions.screenExit(prefs.reduceAnimations) },
-                        popEnterTransition = { AetherTransitions.screenPopEnter(prefs.reduceAnimations) },
-                        popExitTransition = { AetherTransitions.screenPopExit(prefs.reduceAnimations) },
+                        enterTransition = { AetherTransitions.screenEnter(effectiveAnimationScale) },
+                        exitTransition = { AetherTransitions.screenExit(effectiveAnimationScale) },
+                        popEnterTransition = { AetherTransitions.screenPopEnter(effectiveAnimationScale) },
+                        popExitTransition = { AetherTransitions.screenPopExit(effectiveAnimationScale) },
                     ) {
                         composable<OnboardingRoute> {
                             OnboardingScreen(

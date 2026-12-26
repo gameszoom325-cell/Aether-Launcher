@@ -6,81 +6,92 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 
 /**
- * Aether Aurora color system:
- * Rich deep navy canvases paired with intelligent accents across indigo, electric blue,
- * violet, cyan, and lavender — zero boring black-and-white flatness.
+ * Aether Swiss OLED Editorial Color System:
+ * - True deep obsidian OLED canvas (#08090B) in dark mode, crisp paper (#FAFAFA) in light mode
+ * - Single surgical cobalt accent (#2563EB) — zero neon purple/cyan rainbow noise
+ * - Subtle 1px structural hairlines (#22252A / #E4E4E7) replacing heavy bordered boxes
+ *
+ * Legacy semantic property names (`cyan`, `violet`, `lavender`, `indigo`) map calmly to
+ * zinc/cobalt tokens so every screen shares one disciplined, handcrafted editorial language.
  */
 object AetherColors {
-    // Signature Aurora Spectrum
-    val ElectricBlue = Color(0xFF4F9EFF)
-    val DeepBlue = Color(0xFF2563EB)
-    val CyberCyan = Color(0xFF22D3EE)
-    val Indigo = Color(0xFF6366F1)
-    val DeepIndigo = Color(0xFF3730A3)
-    val Violet = Color(0xFF8B5CF6)
-    val DeepViolet = Color(0xFF5B21B6)
-    val Lavender = Color(0xFFC4B5FD)
+    // Primary surgical accent
+    val Cobalt = Color(0xFF2563EB)
+    val CobaltHover = Color(0xFF1D4ED8)
+    val CobaltSoftDark = Color(0xFF12233D)
+    val CobaltSoftLight = Color(0xFFEFF6FF)
+
+    // Backwards-compatible semantic slots mapped calmly to the Swiss OLED palette
+    val ElectricBlue = Cobalt
+    val DeepBlue = CobaltHover
+    val CyberCyan = Color(0xFF60A5FA)    // Muted steel-blue secondary indicator
+    val Indigo = Color(0xFF9CA3AF)       // Quiet zinc neutral
+    val DeepIndigo = Color(0xFF1D2126)
+    val Violet = Color(0xFF9CA3AF)       // Quiet zinc neutral
+    val DeepViolet = Color(0xFF16191D)
+    val Lavender = Color(0xFF9CA3AF)     // Quiet zinc neutral
 
     // Semantic indicators
-    val MineralSlate = ElectricBlue
-    val Success = Color(0xFF2DD4BF) // Luminous teal-mint
-    val Warning = Color(0xFFFBBF24) // Warm amber
+    val MineralSlate = Cobalt
+    val Success = Color(0xFF22C55E)
+    val Warning = Color(0xFFF59E0B)
 
-    // Dark — Midnight Aurora (Deep Navy canvas, never flat black)
-    val DarkPrimary = ElectricBlue
-    val DarkOnPrimary = Color(0xFF041024)
-    val DarkPrimaryContainer = Color(0xFF132A54)
+    // Dark — Swiss OLED Editorial
+    val DarkPrimary = Cobalt
+    val DarkOnPrimary = Color(0xFFFFFFFF)
+    val DarkPrimaryContainer = CobaltSoftDark
     val DarkOnPrimaryContainer = Color(0xFFDBEAFE)
-    val DarkSecondary = Lavender
-    val DarkOnSecondary = Color(0xFF120E2D)
-    val DarkSecondaryContainer = Color(0xFF1C1F3E)
-    val DarkOnSecondaryContainer = Color(0xFFEDE9FE)
-    val DarkTertiary = CyberCyan
-    val DarkError = Color(0xFFFB7185)
-    val DarkOnError = Color(0xFF4C0519)
-    val DarkErrorContainer = Color(0xFF6A102B)
-    val DarkOnErrorContainer = Color(0xFFFFE4E6)
+    val DarkSecondary = Color(0xFF9CA3AF)
+    val DarkOnSecondary = Color(0xFF08090B)
+    val DarkSecondaryContainer = Color(0xFF16191D)
+    val DarkOnSecondaryContainer = Color(0xFFF5F7FA)
+    val DarkTertiary = Color(0xFF60A5FA)
+    val DarkError = Color(0xFFEF4444)
+    val DarkOnError = Color(0xFFFFFFFF)
+    val DarkErrorContainer = Color(0xFF3A1216)
+    val DarkOnErrorContainer = Color(0xFFFECACA)
 
-    val DarkBackground = Color(0xFF060A18)
-    val DarkSurface = Color(0xFF0B1126)
-    val DarkSurfaceContainer = Color(0xFF121936)
-    val DarkSurfaceContainerHigh = Color(0xFF1B244B)
-    val DarkOnSurface = Color(0xFFF1F5FF)
-    val DarkOnSurfaceVariant = Color(0xFFA5B4D4)
-    val DarkOutline = Color(0xFF3B4A7A)
-    val DarkOutlineVariant = Color(0xFF1F2B52)
-    val DarkDisabledContent = Color(0xFF52628D)
-    val DarkDisabledContainer = Color(0xFF101730)
-    val DarkScrim = Color(0x7A060A18)
+    val DarkBackground = Color(0xFF08090B)
+    val DarkSurface = Color(0xFF101214)
+    val DarkSurfaceContainer = Color(0xFF16191D)
+    val DarkSurfaceContainerHigh = Color(0xFF1D2126)
+    val DarkOnSurface = Color(0xFFF5F7FA)
+    val DarkOnSurfaceVariant = Color(0xFF9CA3AF)
+    val DarkOutline = Color(0xFF343942)
+    val DarkOutlineVariant = Color(0xFF22252A)
+    val DarkDisabledContent = Color(0xFF667085)
+    val DarkDisabledContainer = Color(0xFF101214)
+    val DarkScrim = Color(0x9908090B)
 
-    // Light — Polar Mist (Crisp periwinkle-tinted daylight canvas)
-    val LightPrimary = Color(0xFF2563EB)
+    // Light — Swiss Paper
+    val LightPrimary = Cobalt
     val LightOnPrimary = Color(0xFFFFFFFF)
-    val LightPrimaryContainer = Color(0xFFDBEAFE)
-    val LightOnPrimaryContainer = Color(0xFF0B2559)
-    val LightSecondary = Color(0xFF5B21B6)
+    val LightPrimaryContainer = CobaltSoftLight
+    val LightOnPrimaryContainer = Color(0xFF1E3A8A)
+    val LightSecondary = Color(0xFF52525B)
     val LightOnSecondary = Color(0xFFFFFFFF)
-    val LightSecondaryContainer = Color(0xFFEDE9FE)
-    val LightOnSecondaryContainer = Color(0xFF2E1065)
-    val LightTertiary = Color(0xFF0891B2)
-    val LightError = Color(0xFFE11D48)
+    val LightSecondaryContainer = Color(0xFFF4F4F5)
+    val LightOnSecondaryContainer = Color(0xFF09090B)
+    val LightTertiary = CobaltHover
+    val LightError = Color(0xFFDC2626)
     val LightOnError = Color(0xFFFFFFFF)
-    val LightErrorContainer = Color(0xFFFFE4E6)
-    val LightOnErrorContainer = Color(0xFF881337)
+    val LightErrorContainer = Color(0xFFFEE2E2)
+    val LightOnErrorContainer = Color(0xFF7F1D1D)
 
-    val LightBackground = Color(0xFFF3F6FF)
-    val LightSurface = Color(0xFFEAEEFA)
-    val LightSurfaceContainer = Color(0xFFE1E7F7)
-    val LightSurfaceContainerHigh = Color(0xFFD5DEF5)
-    val LightOnSurface = Color(0xFF0B1229)
-    val LightOnSurfaceVariant = Color(0xFF42517A)
-    val LightOutline = Color(0xFF7B8AB5)
-    val LightOutlineVariant = Color(0xFFCBD5F0)
-    val LightDisabledContent = Color(0xFF8A97BA)
-    val LightDisabledContainer = Color(0xFFE3E8F6)
-    val LightScrim = Color(0x88EBF0FF)
+    val LightBackground = Color(0xFFFAFAFA)
+    val LightSurface = Color(0xFFFFFFFF)
+    val LightSurfaceContainer = Color(0xFFF4F4F5)
+    val LightSurfaceContainerHigh = Color(0xFFE4E4E7)
+    val LightOnSurface = Color(0xFF09090B)
+    val LightOnSurfaceVariant = Color(0xFF52525B)
+    val LightOutline = Color(0xFFD4D4D8)
+    val LightOutlineVariant = Color(0xFFE4E4E7)
+    val LightDisabledContent = Color(0xFF71717A)
+    val LightDisabledContainer = Color(0xFFF4F4F5)
+    val LightScrim = Color(0x99FAFAFA)
 }
 
 @Immutable
@@ -92,21 +103,16 @@ enum class AetherAccentOption {
 }
 
 fun AetherAccentOption.primaryColor(darkTheme: Boolean): Color = when (this) {
-    AetherAccentOption.AURORA_BLUE -> if (darkTheme) AetherColors.ElectricBlue else Color(0xFF2563EB)
-    AetherAccentOption.CYBER_CYAN -> if (darkTheme) AetherColors.CyberCyan else Color(0xFF0891B2)
-    AetherAccentOption.ELECTRIC_VIOLET -> if (darkTheme) AetherColors.Violet else Color(0xFF7C3AED)
-    AetherAccentOption.SOFT_LAVENDER -> if (darkTheme) AetherColors.Lavender else Color(0xFF6D28D9)
+    AetherAccentOption.AURORA_BLUE -> AetherColors.Cobalt
+    AetherAccentOption.CYBER_CYAN -> if (darkTheme) Color(0xFF0EA5E9) else Color(0xFF0284C7)
+    AetherAccentOption.ELECTRIC_VIOLET -> if (darkTheme) Color(0xFF71717A) else Color(0xFF18181B) // Monochrome Graphite
+    AetherAccentOption.SOFT_LAVENDER -> if (darkTheme) Color(0xFF10B981) else Color(0xFF059669)    // Forest Emerald
 }
 
-fun AetherAccentOption.secondaryGlow(darkTheme: Boolean): Color = when (this) {
-    AetherAccentOption.AURORA_BLUE -> if (darkTheme) AetherColors.CyberCyan else AetherColors.Indigo
-    AetherAccentOption.CYBER_CYAN -> if (darkTheme) AetherColors.ElectricBlue else AetherColors.DeepBlue
-    AetherAccentOption.ELECTRIC_VIOLET -> if (darkTheme) AetherColors.Lavender else AetherColors.Indigo
-    AetherAccentOption.SOFT_LAVENDER -> if (darkTheme) AetherColors.CyberCyan else AetherColors.Violet
-}
+fun AetherAccentOption.secondaryGlow(darkTheme: Boolean): Color = primaryColor(darkTheme)
 
 /**
- * Extended Aurora semantic tokens not represented directly in Material 3 ColorScheme.
+ * Extended semantic tokens for the Swiss OLED Editorial system.
  */
 @Immutable
 data class AetherExtendedColors(
@@ -133,20 +139,20 @@ data class AetherExtendedColors(
 private fun ensureContrastAccent(raw: Color, darkTheme: Boolean): Color {
     val lum = 0.2126f * raw.red + 0.7152f * raw.green + 0.0722f * raw.blue
     return if (darkTheme) {
-        if (lum < 0.32f) {
+        if (lum < 0.24f) {
             Color(
-                red = (raw.red + (1f - raw.red) * 0.42f).coerceIn(0f, 1f),
-                green = (raw.green + (1f - raw.green) * 0.42f).coerceIn(0f, 1f),
-                blue = (raw.blue + (1f - raw.blue) * 0.42f).coerceIn(0f, 1f),
+                red = (raw.red + (1f - raw.red) * 0.35f).coerceIn(0f, 1f),
+                green = (raw.green + (1f - raw.green) * 0.35f).coerceIn(0f, 1f),
+                blue = (raw.blue + (1f - raw.blue) * 0.35f).coerceIn(0f, 1f),
                 alpha = 1f,
             )
         } else raw
     } else {
-        if (lum > 0.48f) {
+        if (lum > 0.50f) {
             Color(
-                red = (raw.red * 0.62f).coerceIn(0f, 1f),
-                green = (raw.green * 0.62f).coerceIn(0f, 1f),
-                blue = (raw.blue * 0.62f).coerceIn(0f, 1f),
+                red = (raw.red * 0.60f).coerceIn(0f, 1f),
+                green = (raw.green * 0.60f).coerceIn(0f, 1f),
+                blue = (raw.blue * 0.60f).coerceIn(0f, 1f),
                 alpha = 1f,
             )
         } else raw
@@ -160,60 +166,48 @@ fun buildExtendedColors(
     customSecondaryColor: Color? = null,
 ): AetherExtendedColors {
     val accent = customAccentColor?.let { ensureContrastAccent(it, darkTheme) } ?: accentOption.primaryColor(darkTheme)
-    val secondary = customSecondaryColor?.let { ensureContrastAccent(it, darkTheme) } ?: accentOption.secondaryGlow(darkTheme)
+    val secondary = customSecondaryColor?.let { ensureContrastAccent(it, darkTheme) } ?: accent
     return if (darkTheme) {
         AetherExtendedColors(
             accent = accent,
             accentSecondary = secondary,
-            indigo = AetherColors.Indigo,
-            violet = AetherColors.Violet,
-            cyan = AetherColors.CyberCyan,
-            lavender = AetherColors.Lavender,
+            indigo = Color(0xFF9CA3AF),
+            violet = Color(0xFF9CA3AF),
+            cyan = accent,
+            lavender = Color(0xFF9CA3AF),
             success = AetherColors.Success,
             warning = AetherColors.Warning,
-            divider = Color.White.copy(alpha = 0.085f),
+            divider = AetherColors.DarkOutlineVariant,
             disabledContent = AetherColors.DarkDisabledContent,
             disabledContainer = AetherColors.DarkDisabledContainer,
-            iconChipContainer = Color(0xFF131B3A).copy(alpha = 0.72f),
+            iconChipContainer = AetherColors.DarkSurfaceContainer,
             notificationDot = accent,
             scrimOverlay = AetherColors.DarkScrim,
-            destructiveButton = AetherColors.DarkErrorContainer,
-            onDestructiveButton = AetherColors.DarkOnErrorContainer,
-            accentBrush = Brush.horizontalGradient(listOf(accent, secondary)),
-            ambientHeaderBrush = Brush.linearGradient(
-                listOf(
-                    accent.copy(alpha = 0.24f),
-                    secondary.copy(alpha = 0.14f),
-                    Color.Transparent,
-                ),
-            ),
+            destructiveButton = AetherColors.DarkError,
+            onDestructiveButton = Color.White,
+            accentBrush = SolidColor(accent),
+            ambientHeaderBrush = SolidColor(Color.Transparent),
         )
     } else {
         AetherExtendedColors(
             accent = accent,
             accentSecondary = secondary,
-            indigo = Color(0xFF4F46E5),
-            violet = Color(0xFF7C3AED),
-            cyan = Color(0xFF0891B2),
-            lavender = Color(0xFF6D28D9),
-            success = Color(0xFF0D9488),
+            indigo = Color(0xFF52525B),
+            violet = Color(0xFF52525B),
+            cyan = accent,
+            lavender = Color(0xFF52525B),
+            success = Color(0xFF16A34A),
             warning = Color(0xFFD97706),
-            divider = Color(0xFF1E2B55).copy(alpha = 0.10f),
+            divider = AetherColors.LightOutlineVariant,
             disabledContent = AetherColors.LightDisabledContent,
             disabledContainer = AetherColors.LightDisabledContainer,
-            iconChipContainer = Color.White.copy(alpha = 0.80f),
+            iconChipContainer = AetherColors.LightSurfaceContainer,
             notificationDot = accent,
             scrimOverlay = AetherColors.LightScrim,
             destructiveButton = AetherColors.LightError,
-            onDestructiveButton = AetherColors.LightOnError,
-            accentBrush = Brush.horizontalGradient(listOf(accent, secondary)),
-            ambientHeaderBrush = Brush.linearGradient(
-                listOf(
-                    accent.copy(alpha = 0.12f),
-                    secondary.copy(alpha = 0.08f),
-                    Color.Transparent,
-                ),
-            ),
+            onDestructiveButton = Color.White,
+            accentBrush = SolidColor(accent),
+            ambientHeaderBrush = SolidColor(Color.Transparent),
         )
     }
 }
@@ -232,11 +226,11 @@ fun buildObsidianAuroraColorScheme(
     onPrimary = AetherColors.DarkOnPrimary,
     primaryContainer = AetherColors.DarkPrimaryContainer,
     onPrimaryContainer = AetherColors.DarkOnPrimaryContainer,
-    secondary = customSecondaryColor?.let { ensureContrastAccent(it, darkTheme = true) } ?: AetherColors.Lavender,
+    secondary = customSecondaryColor?.let { ensureContrastAccent(it, darkTheme = true) } ?: AetherColors.DarkSecondary,
     onSecondary = AetherColors.DarkOnSecondary,
     secondaryContainer = AetherColors.DarkSecondaryContainer,
     onSecondaryContainer = AetherColors.DarkOnSecondaryContainer,
-    tertiary = AetherColors.CyberCyan,
+    tertiary = AetherColors.DarkTertiary,
     error = AetherColors.DarkError,
     onError = AetherColors.DarkOnError,
     errorContainer = AetherColors.DarkErrorContainer,

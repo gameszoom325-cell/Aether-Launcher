@@ -80,15 +80,15 @@ import kotlinx.collections.immutable.persistentListOf
 
 private data class PresetOption(val id: String, val label: String)
 
-private val AURORA_PRESETS = listOf(
-    PresetOption(WallpaperPresets.AURORA_NEBULA, "Aurora"),
-    PresetOption(WallpaperPresets.MIDNIGHT_IRIS, "Iris"),
-    PresetOption(WallpaperPresets.ELECTRIC_HORIZON, "Horizon"),
+private val BUILT_IN_PRESETS = listOf(
+    PresetOption(WallpaperPresets.SOLID, "Pure OLED"),
     PresetOption(WallpaperPresets.OBSIDIAN_RIDGE, "Ridge"),
-    PresetOption(WallpaperPresets.SOLID, "Solid"),
+    PresetOption(WallpaperPresets.ELECTRIC_HORIZON, "Horizon"),
+    PresetOption(WallpaperPresets.MIDNIGHT_IRIS, "Iris"),
+    PresetOption(WallpaperPresets.AURORA_NEBULA, "Nebula"),
 )
 
-private val PRESET_MAP = AURORA_PRESETS.associateBy { it.id }
+private val PRESET_MAP = BUILT_IN_PRESETS.associateBy { it.id }
 
 /**
  * Phase 5: Wallpapers & Appearance studio.
@@ -394,14 +394,14 @@ internal fun WallpaperCustomizerPane(
                 }
             }
 
-            // Built-in Aurora Presets & Default
+            // Built-in Presets & Default
             AetherHairlineDivider()
-            AetherSectionHeader(title = "Default & Aurora Presets")
+            AetherSectionHeader(title = "Default & Presets")
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AURORA_PRESETS.forEach { preset ->
+                BUILT_IN_PRESETS.forEach { preset ->
                     Box(modifier = Modifier.weight(1f)) {
                         PresetMiniTile(
                             preset = preset,
@@ -477,7 +477,7 @@ internal fun WallpaperCustomizerPane(
             )
             if (prefs.useWallpaperAccent) {
                 Text(
-                    text = "Restore default Aurora accent",
+                    text = "Restore default Cobalt accent",
                     style = MaterialTheme.typography.labelLarge,
                     color = AetherThemeTokens.colors.cyan,
                     modifier = Modifier
@@ -732,7 +732,7 @@ internal fun VisualEffectsPane(
             AetherHairlineDivider()
             EffectToggleRow("Twinkling effects", "Soft cyan & lavender shimmer highlights.", prefs.twinkleEnabled, viewModel::setTwinkleEnabled)
             AetherHairlineDivider()
-            EffectToggleRow("Glow effects", "Cached Aurora halo behind clock and letter badge.", prefs.glowEffectsEnabled, viewModel::setGlowEffectsEnabled)
+            EffectToggleRow("Glow effects", "Subtle halo behind clock and letter badge.", prefs.glowEffectsEnabled, viewModel::setGlowEffectsEnabled)
             AetherHairlineDivider()
             EffectToggleRow("Clock animations", "Rolling digit transitions and breathing cyan colon.", prefs.clockAnimationsEnabled, viewModel::setClockAnimationsEnabled)
             AetherHairlineDivider()

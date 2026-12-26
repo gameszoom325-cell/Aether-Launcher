@@ -23,10 +23,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.aether.core.designsystem.effects.LocalAetherAnimationScale
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -113,9 +119,11 @@ fun AppDrawerScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val prefs = state.prefs
     val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val animationScale = LocalAetherAnimationScale.current
 
     val homeBmp = LocalCustomWallpaperBitmap.current
     val drawerBmp = LocalDrawerWallpaperBitmap.current
@@ -142,8 +150,8 @@ fun AppDrawerScreen(
     val effectiveScrim = if (useSame) (prefs.scrimAlpha + 0.38f).coerceAtMost(0.84f) else prefs.drawerScrimAlpha
     val isDarkBackdrop = rememberEffectiveDarkBackdrop(effectiveTone, isDarkTheme)
 
-    val primaryInk = if (isDarkBackdrop) Color(0xFFF4F7FF) else Color(0xFF0B1229)
-    val secondaryInk = if (isDarkBackdrop) Color(0xFFA5B4D4) else Color(0xFF42517A)
+    val primaryInk = if (isDarkBackdrop) Color(0xFFF5F7FA) else Color(0xFF09090B)
+    val secondaryInk = if (isDarkBackdrop) Color(0xFF9CA3AF) else Color(0xFF52525B)
     val iconSize = prefs.drawerIconSizeDp.dp
     val showLabels = prefs.drawerShowLabels
     val isGrid = prefs.drawerLayoutMode == DrawerLayoutMode.GRID
@@ -183,6 +191,14 @@ fun AppDrawerScreen(
 
     var activeRailLetter by remember { mutableStateOf<String?>(null) }
     var contextApp by remember { mutableStateOf<AppEntry?>(null) }
+
+    BackHandler(enabled = contextApp != null || state.query.isNotEmpty() || state.showHiddenVault) {
+        when {
+            contextApp != null -> contextApp = null
+            state.query.isNotEmpty() -> viewModel.clearQuery()
+            state.showHiddenVault -> viewModel.toggleHiddenVault()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -227,12 +243,18 @@ fun AppDrawerScreen(
                 Box(
                     modifier = Modifier
                         .size(AetherSize.SearchPillHeight)
+                        .semantics {
+                            contentDescription = if (isGrid) "Switch drawer to list view" else "Switch drawer to grid view"
+                        }
                         .clip(CircleShape)
                         .background(
                             if (isGrid) AetherThemeTokens.colors.accent.copy(alpha = 0.24f)
                             else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
                         )
-                        .clickable(role = Role.Button) { viewModel.toggleLayoutMode() },
+                        .clickable(role = Role.Button) {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.toggleLayoutMode()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -254,7 +276,10 @@ fun AppDrawerScreen(
                             if (state.showHiddenVault) AetherThemeTokens.colors.violet.copy(alpha = 0.26f)
                             else MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
                         )
-                        .clickable(role = Role.Button) { viewModel.toggleHiddenVault() },
+                        .clickable(role = Role.Button) {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.toggleHiddenVault()
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -262,7 +287,7 @@ fun AppDrawerScreen(
                             if (state.showHiddenVault) DsR.drawable.ic_aether_lock
                             else DsR.drawable.ic_aether_eye_off,
                         ),
-                        contentDescription = "Toggle hidden apps",
+                        contentDescription = if (state.showHiddenVault) "Show all apps" else "Show hidden apps vault",
                         tint = if (state.showHiddenVault) AetherThemeTokens.colors.lavender else secondaryInk,
                         modifier = Modifier.size(19.dp),
                     )
@@ -301,12 +326,15 @@ fun AppDrawerScreen(
                         secondaryInk = secondaryInk,
                         iconSize = iconSize,
                         showLabels = showLabels,
-                        labelScale = prefs.iconLabelScale,
+                        labelScale = prefs.drawerLabelScale,
                         onLaunch = {
                             viewModel.launchApp(it)
                             onBack()
                         },
-                        onLongClick = { contextApp = it },
+                        onLongClick = {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            contextApp = it
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     state.query.isNotBlank() -> FilteredDrawerList(
@@ -315,28 +343,36 @@ fun AppDrawerScreen(
                         secondaryInk = secondaryInk,
                         iconSize = iconSize,
                         showLabels = showLabels,
-                        labelScale = prefs.iconLabelScale,
+                        labelScale = prefs.drawerLabelScale,
                         onLaunch = {
                             viewModel.launchApp(it)
                             onBack()
                         },
-                        onLongClick = { contextApp = it },
+                        onLongClick = {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            contextApp = it
+                        },
                         onClear = viewModel::clearQuery,
                         modifier = Modifier.weight(1f),
                     )
                     isGrid -> DrawerGridView(
                         state = state,
+                        gridState = gridState,
                         columns = prefs.drawerGridColumns.coerceIn(3, 5),
                         primaryInk = primaryInk,
                         secondaryInk = secondaryInk,
                         iconSize = iconSize,
                         showLabels = showLabels,
-                        labelScale = prefs.iconLabelScale,
+                        labelScale = prefs.drawerLabelScale,
+                        sectionSpacing = prefs.drawerSectionSpacingDp.dp,
                         onLaunch = {
                             viewModel.launchApp(it)
                             onBack()
                         },
-                        onLongClick = { contextApp = it },
+                        onLongClick = {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            contextApp = it
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     else -> AlphabeticalDrawerList(
@@ -346,12 +382,16 @@ fun AppDrawerScreen(
                         secondaryInk = secondaryInk,
                         iconSize = iconSize,
                         showLabels = showLabels,
-                        labelScale = prefs.iconLabelScale,
+                        labelScale = prefs.drawerLabelScale,
+                        sectionSpacing = prefs.drawerSectionSpacingDp.dp,
                         onLaunch = {
                             viewModel.launchApp(it)
                             onBack()
                         },
-                        onLongClick = { contextApp = it },
+                        onLongClick = {
+                            if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            contextApp = it
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -422,7 +462,10 @@ fun AppDrawerScreen(
                             color = AetherThemeTokens.colors.lavender,
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .clickable(role = Role.Button) { viewModel.cycleSortMode() }
+                                .clickable(role = Role.Button) {
+                                    if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.cycleSortMode()
+                                }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         )
                     }
@@ -440,6 +483,7 @@ fun AppDrawerScreen(
             letter = activeRailLetter,
             glowEnabled = state.glowEffectsEnabled,
             animationsEnabled = state.listAnimationsEnabled && !state.reduceAnimations,
+            animationScale = animationScale,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 56.dp),
@@ -447,6 +491,21 @@ fun AppDrawerScreen(
 
         // Long-press app actions sheet
         contextApp?.let { app ->
+            val appIcon = rememberLazyAppIcon(
+                appKey = app.key,
+                packageName = app.packageName,
+                activityName = app.activityName,
+                userSerial = app.userSerial,
+                versionCode = app.lastUpdatedMs,
+                size = 36.dp,
+            )
+            val favIdx = remember(app.key, state.pinnedApps) { state.pinnedApps.indexOfFirst { it.key == app.key } }
+            val customIdx = remember(app.key, state.sortedVisibleApps, prefs.drawerSortMode) {
+                if (prefs.drawerSortMode == DrawerSortMode.CUSTOM) {
+                    state.sortedVisibleApps.indexOfFirst { it.key == app.key }
+                } else -1
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -460,6 +519,14 @@ fun AppDrawerScreen(
                     title = app.displayLabel,
                     subtitleMono = app.packageName,
                     onClose = { contextApp = null },
+                    headerActions = {
+                        AetherIconTile(
+                            size = 36.dp,
+                            shape = AetherShapes.medium,
+                            bitmap = appIcon,
+                            iconRes = if (appIcon == null) DsR.drawable.ic_aether_apps else null,
+                        )
+                    },
                     modifier = Modifier.clickable(enabled = false) {},
                 ) {
                     AetherSettingsRow(
@@ -481,6 +548,92 @@ fun AppDrawerScreen(
                             contextApp = null
                         },
                     )
+                    if (favIdx >= 0 && state.pinnedApps.size > 1) {
+                        AetherHairlineDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Favorite order",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Move up",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (favIdx > 0) AetherThemeTokens.colors.cyan
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = favIdx > 0) {
+                                        viewModel.moveDrawerFavorite(app.key, -1)
+                                        contextApp = null
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            Text(
+                                text = "Move down",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (favIdx < state.pinnedApps.lastIndex) AetherThemeTokens.colors.cyan
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = favIdx < state.pinnedApps.lastIndex) {
+                                        viewModel.moveDrawerFavorite(app.key, 1)
+                                        contextApp = null
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                    if (customIdx >= 0 && state.sortedVisibleApps.size > 1) {
+                        AetherHairlineDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Custom order",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Earlier",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (customIdx > 0) AetherThemeTokens.colors.accent
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = customIdx > 0) {
+                                        viewModel.moveCustomApp(app.key, -1)
+                                        contextApp = null
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                            Text(
+                                text = "Later",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (customIdx < state.sortedVisibleApps.lastIndex) AetherThemeTokens.colors.accent
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = customIdx < state.sortedVisibleApps.lastIndex) {
+                                        viewModel.moveCustomApp(app.key, 1)
+                                        contextApp = null
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
                     AetherHairlineDivider()
                     AetherSettingsRow(
                         title = if (app.isHidden) "Unhide app" else "Hide app",
@@ -516,12 +669,14 @@ fun AppDrawerScreen(
 @Composable
 private fun DrawerGridView(
     state: DrawerUiState,
+    gridState: LazyGridState,
     columns: Int,
     primaryInk: Color,
     secondaryInk: Color,
     iconSize: Dp,
     showLabels: Boolean,
     labelScale: Float,
+    sectionSpacing: Dp,
     onLaunch: (AppEntry) -> Unit,
     onLongClick: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
@@ -531,6 +686,7 @@ private fun DrawerGridView(
     val recentTitle = if (state.recentApps.isNotEmpty()) "Recent" else "Recently Updated"
 
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(columns),
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = AetherSpacing.PageMargin, vertical = 8.dp),
@@ -560,7 +716,11 @@ private fun DrawerGridView(
                 span = { GridItemSpan(maxLineSpan) },
                 contentType = "header",
             ) {
-                AetherSectionHeader(title = "Favorites", trailingMono = state.pinnedApps.size.toString())
+                AetherSectionHeader(
+                    title = "Favorites",
+                    trailingMono = state.pinnedApps.size.toString(),
+                    modifier = Modifier.padding(top = sectionSpacing),
+                )
             }
             gridItems(
                 items = state.pinnedApps,
@@ -571,26 +731,52 @@ private fun DrawerGridView(
             }
         }
 
-        item(
-            key = "g_hdr_all",
-            span = { GridItemSpan(maxLineSpan) },
-            contentType = "header",
-        ) {
-            AetherSectionHeader(
-                title = when (prefs.drawerSortMode) {
-                    DrawerSortMode.ALPHABETICAL -> "All Apps · A–Z"
-                    DrawerSortMode.REVERSE_ALPHA -> "All Apps · Z–A"
-                    DrawerSortMode.RECENTLY_UPDATED -> "Recently Updated"
-                },
-                trailingMono = state.sortedVisibleApps.size.toString(),
-            )
-        }
-        gridItems(
-            items = state.sortedVisibleApps,
-            key = { "g_all:${it.key}" },
-            contentType = { "app_tile" },
-        ) { app ->
-            DrawerGridTile(app, primaryInk, secondaryInk, iconSize, showLabels, labelScale, onLaunch, onLongClick)
+        if (prefs.drawerShowCategories && prefs.drawerSortMode != DrawerSortMode.CUSTOM) {
+            state.sections.forEach { section ->
+                item(
+                    key = "g_cat:${section.letter}",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = "header",
+                ) {
+                    AetherSectionHeader(
+                        title = section.letter,
+                        trailingMono = section.apps.size.toString(),
+                        modifier = Modifier.padding(top = sectionSpacing),
+                    )
+                }
+                gridItems(
+                    items = section.apps,
+                    key = { "g_cat:${section.letter}:${it.key}" },
+                    contentType = { "app_tile" },
+                ) { app ->
+                    DrawerGridTile(app, primaryInk, secondaryInk, iconSize, showLabels, labelScale, onLaunch, onLongClick)
+                }
+            }
+        } else {
+            item(
+                key = "g_hdr_all",
+                span = { GridItemSpan(maxLineSpan) },
+                contentType = "header",
+            ) {
+                AetherSectionHeader(
+                    title = when (prefs.drawerSortMode) {
+                        DrawerSortMode.ALPHABETICAL -> "All Apps · A–Z"
+                        DrawerSortMode.REVERSE_ALPHA -> "All Apps · Z–A"
+                        DrawerSortMode.RECENTLY_UPDATED -> "Recently Installed / Updated"
+                        DrawerSortMode.RECENTLY_USED -> "Most & Recently Used"
+                        DrawerSortMode.CUSTOM -> "Custom Order"
+                    },
+                    trailingMono = state.sortedVisibleApps.size.toString(),
+                    modifier = Modifier.padding(top = sectionSpacing),
+                )
+            }
+            gridItems(
+                items = state.sortedVisibleApps,
+                key = { "g_all:${it.key}" },
+                contentType = { "app_tile" },
+            ) { app ->
+                DrawerGridTile(app, primaryInk, secondaryInk, iconSize, showLabels, labelScale, onLaunch, onLongClick)
+            }
         }
     }
 }
@@ -637,6 +823,7 @@ private fun AlphabeticalDrawerList(
     iconSize: Dp,
     showLabels: Boolean,
     labelScale: Float,
+    sectionSpacing: Dp,
     onLaunch: (AppEntry) -> Unit,
     onLongClick: (AppEntry) -> Unit,
     modifier: Modifier = Modifier,
@@ -689,7 +876,11 @@ private fun AlphabeticalDrawerList(
 
         if (prefs.drawerShowFavoritesSection && state.pinnedApps.isNotEmpty()) {
             item(key = "header_pinned", contentType = "header") {
-                AetherSectionHeader(title = "Favorites", trailingMono = state.pinnedApps.size.toString())
+                AetherSectionHeader(
+                    title = "Favorites",
+                    trailingMono = state.pinnedApps.size.toString(),
+                    modifier = Modifier.padding(top = sectionSpacing / 2),
+                )
             }
             items(
                 items = state.pinnedApps,
@@ -719,7 +910,7 @@ private fun AlphabeticalDrawerList(
                         fontSize = 13.sp,
                     ),
                     color = AetherThemeTokens.colors.cyan,
-                    modifier = Modifier.padding(top = 18.dp, bottom = 4.dp, start = 4.dp),
+                    modifier = Modifier.padding(top = sectionSpacing, bottom = 4.dp, start = 4.dp),
                 )
             }
             items(
@@ -935,7 +1126,8 @@ private fun AlphabetRail(
 
     Column(
         modifier = modifier
-            .width(28.dp)
+            .width(32.dp)
+            .semantics { contentDescription = "Alphabet index" }
             .onSizeChanged { if (it.height > 0) railHeightPx = it.height.toFloat() }
             .pointerInput(letters) {
                 detectTapGestures { offset ->

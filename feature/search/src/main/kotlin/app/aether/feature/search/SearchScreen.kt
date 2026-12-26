@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +82,8 @@ fun SearchScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
     val isDarkBg = MaterialTheme.colorScheme.background == AetherColors.DarkBackground
     var copiedFlash by remember { mutableStateOf(false) }
@@ -96,15 +101,7 @@ fun SearchScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = if (isDarkBg) {
-                        listOf(Color(0xFF0A1029), Color(0xFF060A18), Color(0xFF0C1230))
-                    } else {
-                        listOf(Color(0xFFECF2FF), Color(0xFFF3F6FF), Color(0xFFE7EEFF))
-                    },
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier
@@ -113,17 +110,18 @@ fun SearchScreen(
                 .imePadding(),
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 22.dp, vertical = 18.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
             ) {
                 if (state.calcResult != null) {
                     val calc = state.calcResult!!
                     item(key = "header_calc", contentType = "header") {
                         AetherSectionHeader(
                             title = "Quick Calc",
-                            trailingMono = if (copiedFlash) "COPIED" else "TAP TO COPY",
+                            trailingMono = if (copiedFlash) "Copied" else "Tap to copy",
                         )
                     }
                     item(key = "card_calc", contentType = "calc") {
@@ -131,24 +129,25 @@ fun SearchScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 18.dp)
-                                .clip(AetherShapes.large)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(
-                                            AetherThemeTokens.colors.accent.copy(alpha = 0.22f),
-                                            AetherThemeTokens.colors.violet.copy(alpha = 0.20f),
-                                        ),
-                                    ),
-                                )
                                 .clickable {
+                                    if (state.hapticGesturesEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                     cm?.setPrimaryClip(ClipData.newPlainText("Aether Calc", calc.formattedResult))
                                     copiedFlash = true
                                 }
-                                .padding(horizontal = 20.dp, vertical = 20.dp),
+                                .padding(vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(2.5.dp)
+                                    .height(34.dp)
+                                    .background(AetherThemeTokens.colors.accent),
+                            )
+                            Spacer(modifier = Modifier.width(14.dp))
                             Text(
                                 text = calc.expression,
                                 style = AetherThemeTokens.extraTypography.monoMedium,
@@ -161,12 +160,14 @@ fun SearchScreen(
                             Text(
                                 text = calc.formattedResult,
                                 style = MaterialTheme.typography.headlineLarge.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 30.sp,
+                                    fontFeatureSettings = "tnum",
                                 ),
-                                color = AetherThemeTokens.colors.cyan,
+                                color = MaterialTheme.colorScheme.onBackground,
                             )
                         }
+                        AetherHairlineDivider()
                     }
                 }
 

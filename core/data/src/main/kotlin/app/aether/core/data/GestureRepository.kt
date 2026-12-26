@@ -16,7 +16,15 @@ class GestureRepository @Inject constructor(
     private val gestureDao: GestureBindingDao,
 ) {
     val bindings: Flow<List<GestureBinding>> = gestureDao.observeAll().map { rows ->
-        if (rows.isEmpty()) defaultBindings() else rows.mapNotNull { it.toModel() }
+        val persisted = rows.mapNotNull { it.toModel() }
+        if (persisted.isEmpty()) {
+            defaultBindings()
+        } else {
+            val byTrigger = persisted.associateBy { it.trigger }
+            GestureTrigger.entries.map { trigger ->
+                byTrigger[trigger] ?: GestureBinding(trigger, defaultActionFor(trigger))
+            }
+        }
     }
 
     suspend fun updateBinding(binding: GestureBinding) = withContext(Dispatchers.IO) {
@@ -29,12 +37,19 @@ class GestureRepository @Inject constructor(
     }
 
     companion object {
-        fun defaultBindings(): List<GestureBinding> = listOf(
-            GestureBinding(GestureTrigger.SWIPE_UP, GestureActionType.OPEN_APP_DRAWER),
-            GestureBinding(GestureTrigger.SWIPE_DOWN, GestureActionType.EXPAND_NOTIFICATIONS),
-            GestureBinding(GestureTrigger.DOUBLE_TAP, GestureActionType.LOCK_SCREEN),
-            GestureBinding(GestureTrigger.SWIPE_RIGHT, GestureActionType.OPEN_SEARCH),
-            GestureBinding(GestureTrigger.PINCH_IN, GestureActionType.OPEN_WIDGETS),
-        )
+        fun defaultActionFor(trigger: GestureTrigger): GestureActionType = when (trigger) {
+            GestureTrigger.SWIPE_UP -> GestureActionType.OPEN_APP_DRAWER
+            GestureTrigger.SWIPE_DOWN -> GestureActionType.EXPAND_NOTIFICATIONS
+            GestureTrigger.SWIPE_LEFT -> GestureActionType.OPEN_WIDGETS
+            GestureTrigger.SWIPE_RIGHT -> GestureActionType.OPEN_SEARCH
+            GestureTrigger.DOUBLE_TAP -> GestureActionType.OPEN_SEARCH
+            GestureTrigger.LONG_PRESS -> GestureActionType.OPEN_SETTINGS
+            GestureTrigger.PINCH_IN -> GestureActionType.OPEN_WIDGETS
+            GestureTrigger.TWO_FINGER_TAP -> GestureActionType.OPEN_QUICK_SETTINGS
+        }
+
+        fun defaultBindings(): List<GestureBinding> = GestureTrigger.entries.map { trigger ->
+            GestureBinding(trigger, defaultActionFor(trigger))
+        }
     }
 }

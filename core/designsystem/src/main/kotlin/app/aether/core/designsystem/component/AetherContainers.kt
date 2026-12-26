@@ -2,6 +2,7 @@ package app.aether.core.designsystem.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,38 +44,41 @@ fun AetherHairlineDivider(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(0.75.dp)
+            .height(AetherSize.Hairline)
             .background(AetherThemeTokens.colors.divider),
     )
 }
 
 /**
- * Open, borderless tonal container (replaces heavy bordered rectangular cards).
+ * Disciplined Swiss OLED surface container — thin 1dp hairline border only when emphasized,
+ * zero glowing washes or nested card soup.
  */
 @Composable
 fun AetherCard(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     containerColor: Color = if (selected) {
-        AetherThemeTokens.colors.accent.copy(alpha = 0.14f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.surface
     },
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val borderColor = if (selected) AetherThemeTokens.colors.accent else AetherThemeTokens.colors.divider
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(AetherShapes.large)
+            .clip(AetherShapes.medium)
             .background(containerColor)
+            .border(width = 1.dp, color = borderColor, shape = AetherShapes.medium)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
         content = content,
     )
 }
 
 /**
- * Aurora section header with subtle luminous dot accent.
+ * Quiet editorial section header with trailing tabular monospace metadata.
  */
 @Composable
 fun AetherSectionHeader(
@@ -85,40 +89,33 @@ fun AetherSectionHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = AetherSpacing.Sm),
+            .padding(horizontal = 2.dp, vertical = AetherSpacing.Sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(AetherThemeTokens.colors.accent),
-            )
-            Text(
-                text = title.uppercase(),
-                style = AetherThemeTokens.extraTypography.sectionLabel,
-                color = AetherThemeTokens.colors.accent.copy(alpha = 0.92f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.1.sp,
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
         if (trailingMono != null) {
             Text(
                 text = trailingMono,
                 style = AetherThemeTokens.extraTypography.monoSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
             )
         }
     }
 }
 
 /**
- * Clean, open settings row — zero boxy card borders.
+ * Clean monochrome settings row — zero circular neon icon pills or boxy card borders.
  */
 @Composable
 fun AetherSettingsRow(
@@ -126,7 +123,7 @@ fun AetherSettingsRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     @DrawableRes leadingIconRes: Int? = null,
-    leadingTint: Color = AetherThemeTokens.colors.accent,
+    leadingTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
@@ -137,37 +134,31 @@ fun AetherSettingsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
-            .clip(AetherShapes.medium)
+            .heightIn(min = 58.dp)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 } else Modifier,
             )
-            .padding(horizontal = 6.dp, vertical = 14.dp),
+            .padding(horizontal = 2.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leadingIconRes != null) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(leadingTint.copy(alpha = if (enabled) 0.14f else 0.06f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(leadingIconRes),
-                    contentDescription = null,
-                    tint = if (enabled) leadingTint else AetherThemeTokens.colors.disabledContent,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            Icon(
+                painter = painterResource(leadingIconRes),
+                contentDescription = null,
+                tint = if (enabled) leadingTint else AetherThemeTokens.colors.disabledContent,
+                modifier = Modifier.size(20.dp),
+            )
             Spacer(modifier = Modifier.width(14.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                ),
                 color = titleColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -176,7 +167,7 @@ fun AetherSettingsRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.5.sp),
                     color = subtitleColor,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -190,7 +181,7 @@ fun AetherSettingsRow(
             Icon(
                 painter = painterResource(R.drawable.ic_aether_chevron_right),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -198,7 +189,7 @@ fun AetherSettingsRow(
 }
 
 /**
- * Open, borderless Aurora top bar.
+ * Editorial Swiss top bar — crisp bare arrow icon, tight heading, quiet right-aligned mono metadata.
  */
 @Composable
 fun AetherTopBar(
@@ -218,26 +209,25 @@ fun AetherTopBar(
         if (onBack != null) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f))
                     .clickable(role = Role.Button, onClick = onBack),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.CenterStart,
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_aether_back),
                     contentDescription = "Back",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(modifier = Modifier.width(14.dp))
         }
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = (-0.3).sp,
+                fontSize = 20.sp,
+                letterSpacing = (-0.4).sp,
             ),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -249,7 +239,7 @@ fun AetherTopBar(
             trailingMono != null -> Text(
                 text = trailingMono,
                 style = AetherThemeTokens.extraTypography.monoSmall,
-                color = AetherThemeTokens.colors.accent,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

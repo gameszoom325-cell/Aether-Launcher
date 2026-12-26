@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,100 +21,77 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.aether.core.designsystem.theme.AetherColors
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.designsystem.theme.LocalAetherDisplayFont
 
 /**
- * Luminous floating A–Z scrubbing indicator with Aurora radial halo and zero boxy borders.
+ * Crisp Swiss floating A–Z scrubbing indicator (no neon radial halos).
  */
 @Composable
 fun FloatingLetterIndicator(
     letter: String?,
     modifier: Modifier = Modifier,
-    glowEnabled: Boolean = true,
+    @Suppress("UNUSED_PARAMETER") glowEnabled: Boolean = false,
     animationsEnabled: Boolean = true,
+    animationScale: Float = LocalAetherAnimationScale.current,
 ) {
+    val activeMotion = animationsEnabled && animationScale > 0f
     AnimatedVisibility(
         visible = letter != null,
-        enter = if (animationsEnabled) {
-            fadeIn(tween(110)) + scaleIn(
-                initialScale = 0.72f,
+        enter = if (activeMotion) {
+            fadeIn(tween(AetherTransitions.scaledMs(100, animationScale))) + scaleIn(
+                initialScale = 0.80f,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMedium,
                 ),
             )
         } else fadeIn(tween(0)),
-        exit = if (animationsEnabled) {
-            fadeOut(tween(140)) + scaleOut(targetScale = 0.80f, animationSpec = tween(140))
+        exit = if (activeMotion) {
+            val outMs = AetherTransitions.scaledMs(120, animationScale)
+            fadeOut(tween(outMs)) + scaleOut(targetScale = 0.85f, animationSpec = tween(outMs))
         } else fadeOut(tween(0)),
         modifier = modifier,
     ) {
         val displayed = letter.orEmpty()
-        val accent = AetherThemeTokens.colors.accent
         val displayFont = LocalAetherDisplayFont.current
-        Box(contentAlignment = Alignment.Center) {
-            if (glowEnabled) {
-                Box(
-                    modifier = Modifier
-                        .size(116.dp)
-                        .background(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    accent.copy(alpha = 0.34f),
-                                    AetherColors.Violet.copy(alpha = 0.16f),
-                                    Color.Transparent,
-                                ),
-                            ),
-                        ),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.92f),
-                                AetherColors.Violet.copy(alpha = 0.92f),
-                            ),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (animationsEnabled) {
-                    AnimatedContent(
-                        targetState = displayed,
-                        transitionSpec = {
-                            fadeIn(tween(80)) + scaleIn(initialScale = 0.84f, animationSpec = tween(80)) togetherWith
-                                fadeOut(tween(60))
-                        },
-                        label = "floating_letter",
-                    ) { ch ->
-                        Text(
-                            text = ch,
-                            fontFamily = displayFont,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 28.sp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    }
-                } else {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, AetherThemeTokens.colors.accent, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (activeMotion) {
+                AnimatedContent(
+                    targetState = displayed,
+                    transitionSpec = {
+                        val inMs = AetherTransitions.scaledMs(70, animationScale)
+                        val outMs = AetherTransitions.scaledMs(50, animationScale)
+                        fadeIn(tween(inMs)) togetherWith fadeOut(tween(outMs))
+                    },
+                    label = "floating_letter",
+                ) { ch ->
                     Text(
-                        text = displayed,
+                        text = ch,
                         fontFamily = displayFont,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 28.sp,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 24.sp,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
+            } else {
+                Text(
+                    text = displayed,
+                    fontFamily = displayFont,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 24.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }

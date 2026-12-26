@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.aether.core.model.AccentPalette
+import app.aether.core.model.AnimationIntensity
 import app.aether.core.model.AppFontFamily
 import app.aether.core.model.AppFontWeight
 import app.aether.core.model.DrawerLayoutMode
@@ -119,8 +120,12 @@ class AetherPreferencesDataSource @Inject constructor(
         val DRAWER_ICON_SIZE_DP = intPreferencesKey("drawer_icon_size_dp")
         val DRAWER_SORT_MODE = stringPreferencesKey("drawer_sort_mode")
         val DRAWER_SHOW_LABELS = booleanPreferencesKey("drawer_show_labels")
+        val DRAWER_LABEL_SCALE = floatPreferencesKey("drawer_label_scale")
+        val DRAWER_SECTION_SPACING_DP = intPreferencesKey("drawer_section_spacing_dp")
         val DRAWER_SHOW_RECENT = booleanPreferencesKey("drawer_show_recent")
         val DRAWER_SHOW_FAVORITES = booleanPreferencesKey("drawer_show_favorites")
+        val DRAWER_SHOW_CATEGORIES = booleanPreferencesKey("drawer_show_categories")
+        val DRAWER_CUSTOM_ORDER = stringPreferencesKey("drawer_custom_order")
         val FOLDER_STYLE = stringPreferencesKey("folder_style")
         val FOLDER_ICON_PREVIEW_MODE = stringPreferencesKey("folder_icon_preview_mode")
         val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
@@ -132,6 +137,8 @@ class AetherPreferencesDataSource @Inject constructor(
         val NOTIFICATION_DOTS = booleanPreferencesKey("notification_dots")
         val INLINE_PREVIEWS = booleanPreferencesKey("inline_previews")
         val HAPTIC_GESTURES = booleanPreferencesKey("haptic_gestures")
+        val GESTURES_ENABLED = booleanPreferencesKey("gestures_enabled")
+        val ANIMATION_INTENSITY = stringPreferencesKey("animation_intensity")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
@@ -210,8 +217,17 @@ class AetherPreferencesDataSource @Inject constructor(
             drawerIconSizeDp = (prefs[Keys.DRAWER_ICON_SIZE_DP] ?: 40).coerceIn(32, 56),
             drawerSortMode = prefs[Keys.DRAWER_SORT_MODE].toEnumOrDefault(DrawerSortMode.ALPHABETICAL),
             drawerShowLabels = prefs[Keys.DRAWER_SHOW_LABELS] ?: true,
+            drawerLabelScale = (prefs[Keys.DRAWER_LABEL_SCALE] ?: 1.0f).coerceIn(0.80f, 1.35f),
+            drawerSectionSpacingDp = (prefs[Keys.DRAWER_SECTION_SPACING_DP] ?: 16).coerceIn(4, 28),
             drawerShowRecentSection = prefs[Keys.DRAWER_SHOW_RECENT] ?: true,
             drawerShowFavoritesSection = prefs[Keys.DRAWER_SHOW_FAVORITES] ?: true,
+            drawerShowCategories = prefs[Keys.DRAWER_SHOW_CATEGORIES] ?: false,
+            drawerCustomOrder = prefs[Keys.DRAWER_CUSTOM_ORDER]
+                ?.split("\u001F")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                .orEmpty(),
             folderStyle = prefs[Keys.FOLDER_STYLE].toEnumOrDefault(FolderStyle.SQUIRCLE),
             folderIconPreviewMode = prefs[Keys.FOLDER_ICON_PREVIEW_MODE].toEnumOrDefault(FolderIconPreviewMode.GRID_2X2),
             recentSearchQueries = prefs[Keys.RECENT_SEARCH_QUERIES]
@@ -227,6 +243,8 @@ class AetherPreferencesDataSource @Inject constructor(
             notificationDotsEnabled = prefs[Keys.NOTIFICATION_DOTS] ?: true,
             inlinePreviewsEnabled = prefs[Keys.INLINE_PREVIEWS] ?: true,
             hapticGesturesEnabled = prefs[Keys.HAPTIC_GESTURES] ?: true,
+            gesturesEnabled = prefs[Keys.GESTURES_ENABLED] ?: true,
+            animationIntensity = prefs[Keys.ANIMATION_INTENSITY].toEnumOrDefault(AnimationIntensity.SMOOTH),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
     }
@@ -604,6 +622,17 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.HAPTIC_GESTURES] = enabled }
     }
 
+    suspend fun setGesturesEnabled(enabled: Boolean) {
+        context.aetherDataStore.edit { it[Keys.GESTURES_ENABLED] = enabled }
+    }
+
+    suspend fun setAnimationIntensity(intensity: AnimationIntensity) {
+        context.aetherDataStore.edit {
+            it[Keys.ANIMATION_INTENSITY] = intensity.name
+            it[Keys.REDUCE_ANIMATIONS] = intensity == AnimationIntensity.OFF
+        }
+    }
+
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.aetherDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
@@ -670,6 +699,26 @@ class AetherPreferencesDataSource @Inject constructor(
 
     suspend fun setDrawerShowFavoritesSection(show: Boolean) {
         context.aetherDataStore.edit { it[Keys.DRAWER_SHOW_FAVORITES] = show }
+    }
+
+    suspend fun setDrawerLabelScale(scale: Float) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_LABEL_SCALE] = scale.coerceIn(0.80f, 1.35f) }
+    }
+
+    suspend fun setDrawerSectionSpacingDp(spacingDp: Int) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SECTION_SPACING_DP] = spacingDp.coerceIn(4, 28) }
+    }
+
+    suspend fun setDrawerShowCategories(show: Boolean) {
+        context.aetherDataStore.edit { it[Keys.DRAWER_SHOW_CATEGORIES] = show }
+    }
+
+    suspend fun setDrawerCustomOrder(orderedKeys: List<String>) {
+        val clean = orderedKeys.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        context.aetherDataStore.edit { dst ->
+            if (clean.isEmpty()) dst.remove(Keys.DRAWER_CUSTOM_ORDER)
+            else dst[Keys.DRAWER_CUSTOM_ORDER] = clean.joinToString("\u001F")
+        }
     }
 
     suspend fun setFolderStyle(style: FolderStyle) {
@@ -791,8 +840,14 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.DRAWER_ICON_SIZE_DP] = prefs.drawerIconSizeDp.coerceIn(32, 56)
             dst[Keys.DRAWER_SORT_MODE] = prefs.drawerSortMode.name
             dst[Keys.DRAWER_SHOW_LABELS] = prefs.drawerShowLabels
+            dst[Keys.DRAWER_LABEL_SCALE] = prefs.drawerLabelScale.coerceIn(0.80f, 1.35f)
+            dst[Keys.DRAWER_SECTION_SPACING_DP] = prefs.drawerSectionSpacingDp.coerceIn(4, 28)
             dst[Keys.DRAWER_SHOW_RECENT] = prefs.drawerShowRecentSection
             dst[Keys.DRAWER_SHOW_FAVORITES] = prefs.drawerShowFavoritesSection
+            dst[Keys.DRAWER_SHOW_CATEGORIES] = prefs.drawerShowCategories
+            val customOrder = prefs.drawerCustomOrder.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (customOrder.isEmpty()) dst.remove(Keys.DRAWER_CUSTOM_ORDER)
+            else dst[Keys.DRAWER_CUSTOM_ORDER] = customOrder.joinToString("\u001F")
             dst[Keys.FOLDER_STYLE] = prefs.folderStyle.name
             dst[Keys.FOLDER_ICON_PREVIEW_MODE] = prefs.folderIconPreviewMode.name
             val queries = prefs.recentSearchQueries.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
@@ -805,6 +860,8 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.NOTIFICATION_DOTS] = prefs.notificationDotsEnabled
             dst[Keys.INLINE_PREVIEWS] = prefs.inlinePreviewsEnabled
             dst[Keys.HAPTIC_GESTURES] = prefs.hapticGesturesEnabled
+            dst[Keys.GESTURES_ENABLED] = prefs.gesturesEnabled
+            dst[Keys.ANIMATION_INTENSITY] = prefs.animationIntensity.name
             dst[Keys.ONBOARDING_COMPLETED] = prefs.onboardingCompleted
         }
     }

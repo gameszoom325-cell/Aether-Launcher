@@ -306,12 +306,19 @@ internal fun HomeDrawerSettingsPane(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
             )
-            val sorts = DrawerSortMode.entries
-            AetherSegmentedControl(
-                options = persistentListOf("A–Z", "Recent", "Z–A"),
-                selectedIndex = sorts.indexOf(prefs.drawerSortMode).coerceAtLeast(0),
-                onSelect = { idx -> viewModel.setDrawerSortMode(sorts[idx]) },
-            )
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                DrawerSortMode.entries.forEach { mode ->
+                    app.aether.core.designsystem.component.AetherChip(
+                        label = mode.label,
+                        selected = prefs.drawerSortMode == mode,
+                        onClick = { viewModel.setDrawerSortMode(mode) },
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             SettingSliderRow(
@@ -321,6 +328,20 @@ internal fun HomeDrawerSettingsPane(
                 range = 32f..56f,
                 onValueChange = { viewModel.setDrawerIconSizeDp(it.roundToInt()) },
             )
+            SettingSliderRow(
+                label = "App name text size",
+                valueText = "${(prefs.drawerLabelScale * 100).roundToInt()}%",
+                value = prefs.drawerLabelScale,
+                range = 0.80f..1.35f,
+                onValueChange = viewModel::setDrawerLabelScale,
+            )
+            SettingSliderRow(
+                label = "Section spacing",
+                valueText = "${prefs.drawerSectionSpacingDp} dp",
+                value = prefs.drawerSectionSpacingDp.toFloat(),
+                range = 4f..28f,
+                onValueChange = { viewModel.setDrawerSectionSpacingDp(it.roundToInt()) },
+            )
 
             AetherHairlineDivider()
             AetherSettingsRow(
@@ -329,6 +350,17 @@ internal fun HomeDrawerSettingsPane(
                     AetherSwitch(
                         checked = prefs.drawerShowLabels,
                         onCheckedChange = viewModel::setDrawerShowLabels,
+                    )
+                },
+            )
+            AetherHairlineDivider()
+            AetherSettingsRow(
+                title = "Categorized app sections",
+                subtitle = "Group apps offline (Communication, Media, Tools, etc.).",
+                trailingContent = {
+                    AetherSwitch(
+                        checked = prefs.drawerShowCategories,
+                        onCheckedChange = viewModel::setDrawerShowCategories,
                     )
                 },
             )

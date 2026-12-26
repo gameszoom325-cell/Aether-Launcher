@@ -55,7 +55,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +80,7 @@ import app.aether.core.designsystem.effects.AetherAmbientEffectsOverlay
 import app.aether.core.designsystem.effects.AetherClockDisplay
 import app.aether.core.designsystem.effects.AetherTransitions
 import app.aether.core.designsystem.effects.ClockStyleOption
+import app.aether.core.designsystem.effects.LocalAetherAnimationScale
 import app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap
 import app.aether.core.designsystem.effects.ScrimToneOption
 import app.aether.core.designsystem.effects.VisualEffectsConfig
@@ -155,12 +161,12 @@ fun HomeScreen(
 
     val isDarkBackdrop = rememberEffectiveDarkBackdrop(scrimToneOption, isDarkTheme)
 
-    val primaryInk = if (isDarkBackdrop) Color(0xFFF4F7FF) else Color(0xFF0B1229)
-    val secondaryInk = if (isDarkBackdrop) Color(0xFFC4B5FD) else Color(0xFF42517A)
+    val primaryInk = if (isDarkBackdrop) Color(0xFFF5F7FA) else Color(0xFF09090B)
+    val secondaryInk = if (isDarkBackdrop) Color(0xFF9CA3AF) else Color(0xFF52525B)
     val chipSurface = if (isDarkBackdrop) {
-        Color(0xFF0F1633).copy(alpha = 0.62f)
+        Color(0xFF101214).copy(alpha = 0.72f)
     } else {
-        Color.White.copy(alpha = 0.72f)
+        Color.White.copy(alpha = 0.82f)
     }
     val labelShadow = remember(prefs.textShadowEnabled, prefs.wallpaperId, isDarkBackdrop) {
         if (prefs.textShadowEnabled && prefs.wallpaperId != "solid") {
@@ -211,6 +217,8 @@ fun HomeScreen(
             opacity = prefs.wallpaperOpacity,
         )
     }
+    val animationScale = LocalAetherAnimationScale.current
+    val effectiveReduceAnimations = prefs.reduceAnimations || animationScale <= 0f
     val effectsConfig = remember(
         prefs.starParticlesEnabled,
         prefs.twinkleEnabled,
@@ -219,7 +227,7 @@ fun HomeScreen(
         prefs.listAnimationsEnabled,
         prefs.ambientBackgroundEffectsEnabled,
         prefs.textShadowEnabled,
-        prefs.reduceAnimations,
+        effectiveReduceAnimations,
     ) {
         VisualEffectsConfig(
             starParticlesEnabled = prefs.starParticlesEnabled,
@@ -229,11 +237,12 @@ fun HomeScreen(
             listAnimationsEnabled = prefs.listAnimationsEnabled,
             ambientBackgroundEffectsEnabled = prefs.ambientBackgroundEffectsEnabled,
             textShadowEnabled = prefs.textShadowEnabled,
-            reduceAnimations = prefs.reduceAnimations,
+            reduceAnimations = effectiveReduceAnimations,
         )
     }
 
     fun executeGesture(trigger: GestureTrigger, fallback: GestureActionType) {
+        if (!prefs.gesturesEnabled) return
         val action = state.gestureActions[trigger] ?: fallback
         if (action == GestureActionType.NONE) return
         if (state.hapticGesturesEnabled) {
@@ -269,39 +278,91 @@ fun HomeScreen(
     var draggingIndex by remember { mutableStateOf<Int?>(null) }
     var draggingOffsetY by remember { mutableFloatStateOf(0f) }
 
+    BackHandler(
+        enabled = renameTargetApp != null || folderDialogTargetApp != null ||
+            contextApp != null || showShortcutPicker || activeFolderId != null || reorderMode,
+    ) {
+        when {
+            renameTargetApp != null -> renameTargetApp = null
+            folderDialogTargetApp != null -> folderDialogTargetApp = null
+            contextApp != null -> contextApp = null
+            showShortcutPicker -> showShortcutPicker = false
+            activeFolderId != null -> activeFolderId = null
+            reorderMode -> {
+                reorderMode = false
+                viewModel.persistFavoriteOrder(draftFavorites.toList())
+            }
+        }
+    }
+
     val activeFolder: FolderInfo? = remember(activeFolderId, state.folders) {
         state.folders.firstOrNull { it.id == activeFolderId }
     }
 
+    // Reserve Android system navigation & gesture Back edges so launcher gestures never conflict.
     val topEdgeGuardPx = with(density) { 32.dp.toPx() }
     val bottomEdgeGuardPx = with(density) { 32.dp.toPx() }
+    val sideEdgeGuardPx = with(density) { 36.dp.toPx() }
+    val swipeThresholdPx = with(density) { 52.dp.toPx() }
+    val tapSlopPx = with(density) { 24.dp.toPx() }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(if (isDarkTheme) AetherColors.DarkBackground else AetherColors.LightBackground)
-            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Open app drawer") { onOpenDrawer(); true },
+                    CustomAccessibilityAction("Search apps") { onOpenSearch(); true },
+                    CustomAccessibilityAction("Open widgets") { onOpenWidgets(); true },
+                    CustomAccessibilityAction("Open launcher settings") { onOpenSettings(); true },
+                    CustomAccessibilityAction("Expand notifications") { viewModel.expandNotificationShade(); true },
+                    CustomAccessibilityAction("Open quick settings") { viewModel.expandQuickSettings(); true },
+                    CustomAccessibilityAction("Add shortcut to home") { showShortcutPicker = true; true },
+                )
+            }
+            .pointerInput(prefs.gesturesEnabled, state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                if (!prefs.gesturesEnabled) return@pointerInput
                 detectTapGestures(
                     onDoubleTap = { executeGesture(GestureTrigger.DOUBLE_TAP, GestureActionType.OPEN_SEARCH) },
                     onLongPress = { executeGesture(GestureTrigger.LONG_PRESS, GestureActionType.OPEN_SETTINGS) },
                 )
             }
-            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+            .pointerInput(prefs.gesturesEnabled, state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                if (!prefs.gesturesEnabled) return@pointerInput
                 awaitPointerEventScope {
-                    var twoFingerTriggered = false
+                    var maxPointersInGesture = 0
+                    var movedTooFar = false
+                    var startPositions: Map<Long, Offset> = emptyMap()
                     while (true) {
                         val event = awaitPointerEvent()
-                        val pressed = event.changes.count { it.pressed }
-                        if (pressed == 2 && !twoFingerTriggered) {
-                            twoFingerTriggered = true
-                            executeGesture(GestureTrigger.TWO_FINGER_TAP, GestureActionType.OPEN_WIDGETS)
-                        } else if (pressed == 0) {
-                            twoFingerTriggered = false
+                        val active = event.changes.filter { it.pressed }
+                        if (active.size == 2 && maxPointersInGesture < 2) {
+                            maxPointersInGesture = 2
+                            movedTooFar = false
+                            startPositions = active.associate { it.id.value to it.position }
+                        } else if (active.size > 2) {
+                            maxPointersInGesture = active.size
+                        } else if (active.size == 2 && maxPointersInGesture == 2) {
+                            for (change in active) {
+                                val start = startPositions[change.id.value] ?: continue
+                                if ((change.position - start).getDistance() > tapSlopPx) {
+                                    movedTooFar = true
+                                }
+                            }
+                        } else if (active.isEmpty()) {
+                            if (maxPointersInGesture == 2 && !movedTooFar) {
+                                executeGesture(GestureTrigger.TWO_FINGER_TAP, GestureActionType.OPEN_QUICK_SETTINGS)
+                            }
+                            maxPointersInGesture = 0
+                            movedTooFar = false
+                            startPositions = emptyMap()
                         }
                     }
                 }
             }
-            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+            .pointerInput(prefs.gesturesEnabled, state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                if (!prefs.gesturesEnabled) return@pointerInput
                 var totalDrag = 0f
                 var validStart = false
                 detectVerticalDragGestures(
@@ -309,26 +370,36 @@ fun HomeScreen(
                         totalDrag = 0f
                         validStart = start.y > topEdgeGuardPx && start.y < size.height - bottomEdgeGuardPx
                     },
+                    onDragCancel = { validStart = false; totalDrag = 0f },
                     onDragEnd = {
                         if (!validStart) return@detectVerticalDragGestures
-                        if (totalDrag < -110f) executeGesture(GestureTrigger.SWIPE_UP, GestureActionType.OPEN_APP_DRAWER)
-                        else if (totalDrag > 120f) executeGesture(GestureTrigger.SWIPE_DOWN, GestureActionType.EXPAND_NOTIFICATIONS)
+                        if (totalDrag < -swipeThresholdPx) executeGesture(GestureTrigger.SWIPE_UP, GestureActionType.OPEN_APP_DRAWER)
+                        else if (totalDrag > swipeThresholdPx) executeGesture(GestureTrigger.SWIPE_DOWN, GestureActionType.EXPAND_NOTIFICATIONS)
                     },
                     onVerticalDrag = { _, delta -> if (validStart) totalDrag += delta },
                 )
             }
-            .pointerInput(state.gestureActions, state.gestureTargets, onOpenSearch, onOpenWidgets, onOpenSettings) {
+            .pointerInput(prefs.gesturesEnabled, state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                if (!prefs.gesturesEnabled) return@pointerInput
                 var totalH = 0f
+                var validStart = false
                 detectHorizontalDragGestures(
-                    onDragStart = { totalH = 0f },
-                    onDragEnd = {
-                        if (totalH > 110f) executeGesture(GestureTrigger.SWIPE_RIGHT, GestureActionType.OPEN_SEARCH)
-                        else if (totalH < -110f) onOpenWidgets()
+                    onDragStart = { start ->
+                        totalH = 0f
+                        validStart = start.x > sideEdgeGuardPx && start.x < size.width - sideEdgeGuardPx &&
+                            start.y > topEdgeGuardPx && start.y < size.height - bottomEdgeGuardPx
                     },
-                    onHorizontalDrag = { _, delta -> totalH += delta },
+                    onDragCancel = { validStart = false; totalH = 0f },
+                    onDragEnd = {
+                        if (!validStart) return@detectHorizontalDragGestures
+                        if (totalH > swipeThresholdPx) executeGesture(GestureTrigger.SWIPE_RIGHT, GestureActionType.OPEN_SEARCH)
+                        else if (totalH < -swipeThresholdPx) executeGesture(GestureTrigger.SWIPE_LEFT, GestureActionType.OPEN_WIDGETS)
+                    },
+                    onHorizontalDrag = { _, delta -> if (validStart) totalH += delta },
                 )
             }
-            .pointerInput(state.gestureActions, state.gestureTargets, onOpenWidgets, onOpenSettings) {
+            .pointerInput(prefs.gesturesEnabled, state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                if (!prefs.gesturesEnabled) return@pointerInput
                 var pinched = false
                 detectTransformGestures { _, _, zoom, _ ->
                     if (!pinched && zoom < 0.78f) {
@@ -346,109 +417,147 @@ fun HomeScreen(
         // Layer 2: Single-clock GPU-cached ambient effects
         AetherAmbientEffectsOverlay(config = effectsConfig, isDarkBackdrop = isDarkBackdrop)
 
-        // Layer 3: Open, borderless Home UI
+        // Layer 3: Swiss OLED Editorial Home UI
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .padding(horizontal = 24.dp),
         ) {
-            Spacer(modifier = Modifier.height(if (prefs.homeClockStyle == HomeClockStyle.MINIMAL) 18.dp else 28.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Top anchor: Configurable Hero Aurora Clock + battery dot pill
+            // Quiet editorial top status bar (● Aether      🔍  88%)
+            val batteryContentDesc = "Battery ${state.battery.percent} percent${if (state.battery.isCharging) ", charging" else ""}. Open launcher settings"
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 40.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                val hoursText = remember(state.clock.time) { state.clock.time.format(HOUR_FMT) }
-                val minutesText = remember(state.clock.time) { state.clock.time.format(MIN_FMT) }
-                val dateText = remember(state.clock.date, prefs.homeDateFormat) {
-                    when (prefs.homeDateFormat) {
-                        HomeDateFormat.SHORT_UPPER -> state.clock.date.format(DATE_FMT_SHORT)
-                        HomeDateFormat.FULL -> state.clock.date.format(DATE_FMT_FULL)
-                        HomeDateFormat.NUMERIC -> state.clock.date.format(DATE_FMT_NUMERIC)
-                        HomeDateFormat.HIDDEN -> ""
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(AetherThemeTokens.colors.accent),
+                    )
+                    Text(
+                        text = "Aether",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                        ),
+                        color = primaryInk,
+                    )
                 }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .semantics { contentDescription = "Search apps" }
+                            .clickable(role = Role.Button, onClick = onOpenSearch),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(DsR.drawable.ic_aether_search),
+                            contentDescription = null,
+                            tint = secondaryInk,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = "${state.battery.percent}%",
+                        style = AetherThemeTokens.extraTypography.monoSmall.copy(fontSize = 12.sp),
+                        color = if (state.battery.percent <= 20) AetherColors.Warning else primaryInk,
+                        modifier = Modifier
+                            .semantics { contentDescription = batteryContentDesc }
+                            .clickable(role = Role.Button, onClick = onOpenSettings)
+                            .padding(vertical = 8.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(if (prefs.homeClockStyle == HomeClockStyle.MINIMAL) 12.dp else 22.dp))
+
+            // Hero tabular clock + date
+            val hoursText = remember(state.clock.time) { state.clock.time.format(HOUR_FMT) }
+            val minutesText = remember(state.clock.time) { state.clock.time.format(MIN_FMT) }
+            val dateText = remember(state.clock.date, prefs.homeDateFormat) {
+                when (prefs.homeDateFormat) {
+                    HomeDateFormat.SHORT_UPPER -> state.clock.date.format(DATE_FMT_SHORT)
+                    HomeDateFormat.FULL -> state.clock.date.format(DATE_FMT_FULL)
+                    HomeDateFormat.NUMERIC -> state.clock.date.format(DATE_FMT_NUMERIC)
+                    HomeDateFormat.HIDDEN -> ""
+                }
+            }
+            val periodLabel = remember(state.clock.time.hour) {
+                when (state.clock.time.hour) {
+                    in 5..11 -> "Morning"
+                    in 12..16 -> "Afternoon"
+                    in 17..20 -> "Evening"
+                    else -> "Night"
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 AetherClockDisplay(
                     hoursText = hoursText,
                     minutesText = minutesText,
                     dateText = dateText,
                     primaryColor = primaryInk,
                     secondaryColor = secondaryInk,
-                    accentColor = AetherThemeTokens.colors.cyan,
+                    accentColor = AetherThemeTokens.colors.accent,
                     styleOption = clockStyleOption,
                     clockScale = prefs.homeClockScale,
                     showDate = prefs.homeDateFormat != HomeDateFormat.HIDDEN,
-                    animationsEnabled = prefs.clockAnimationsEnabled && !prefs.reduceAnimations,
+                    animationsEnabled = prefs.clockAnimationsEnabled && !effectiveReduceAnimations,
                     textShadowEnabled = prefs.textShadowEnabled && prefs.wallpaperId != "solid",
                     isDarkBackdrop = isDarkBackdrop,
                 )
-
-                Row(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .clip(CircleShape)
-                        .background(chipSurface)
-                        .clickable(role = Role.Button, onClick = onOpenSettings)
-                        .padding(horizontal = 13.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    state.battery.isCharging -> AetherColors.CyberCyan
-                                    state.battery.percent <= 20 -> AetherColors.Warning
-                                    else -> AetherColors.Success
-                                },
-                            ),
-                    )
-                    Text(
-                        text = "${state.battery.percent}%",
-                        style = AetherThemeTokens.extraTypography.monoSmall,
-                        color = primaryInk,
-                    )
-                }
+                Text(
+                    text = periodLabel,
+                    style = AetherThemeTokens.extraTypography.monoSmall,
+                    color = secondaryInk,
+                )
             }
 
-            // Quiet, open quick-navigation strip (Widgets · Drawer · + Add · Settings)
-            Spacer(modifier = Modifier.height(14.dp))
+            // Quiet cobalt vertical-bar context line
+            Spacer(modifier = Modifier.height(16.dp))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onOpenWidgets)
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                QuickNavLabel(
-                    label = "Widgets",
-                    accentColor = AetherThemeTokens.colors.cyan,
-                    inkColor = secondaryInk,
-                    shadow = labelShadow,
-                    onClick = onOpenWidgets,
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(18.dp)
+                        .background(AetherThemeTokens.colors.accent),
                 )
-                QuickNavLabel(
-                    label = "Drawer",
-                    accentColor = AetherThemeTokens.colors.accent,
-                    inkColor = secondaryInk,
-                    shadow = labelShadow,
-                    onClick = onOpenDrawer,
-                )
-                QuickNavLabel(
-                    label = "Add",
-                    accentColor = AetherThemeTokens.colors.lavender,
-                    inkColor = secondaryInk,
-                    shadow = labelShadow,
-                    onClick = { showShortcutPicker = true },
-                )
-                QuickNavLabel(
-                    label = "Settings",
-                    accentColor = AetherThemeTokens.colors.violet,
-                    inkColor = secondaryInk,
-                    shadow = labelShadow,
-                    onClick = onOpenSettings,
+                Text(
+                    text = "${if (state.battery.isCharging) "Charging · " else ""}${state.allApps.size} apps · ${state.folders.size} folders",
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        shadow = labelShadow,
+                    ),
+                    color = primaryInk.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -635,6 +744,9 @@ fun HomeScreen(
                                                 onDragStart = {
                                                     val currentIdx = draftFavorites.indexOfFirst { it.key == app.key }
                                                     if (currentIdx >= 0) {
+                                                        if (state.hapticGesturesEnabled) {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
                                                         draggingIndex = currentIdx
                                                         draggingOffsetY = 0f
                                                     }
@@ -657,11 +769,17 @@ fun HomeScreen(
                                                         draftFavorites.add(cur + 1, item)
                                                         draggingIndex = cur + 1
                                                         draggingOffsetY -= rowHeightPx
+                                                        if (state.hapticGesturesEnabled) {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
                                                     } else if (draggingOffsetY < -rowHeightPx * 0.6f && cur > 0) {
                                                         val item = draftFavorites.removeAt(cur)
                                                         draftFavorites.add(cur - 1, item)
                                                         draggingIndex = cur - 1
                                                         draggingOffsetY += rowHeightPx
+                                                        if (state.hapticGesturesEnabled) {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        }
                                                     }
                                                 },
                                             )
@@ -734,60 +852,67 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Floating borderless Aurora bottom dock (Search pill + luminous Drawer button)
+            // Minimal Swiss OLED bottom navigation bar (↑ Apps    Add  Widgets  Settings)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 18.dp),
+                    .padding(bottom = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
-                        .background(chipSurface)
-                        .clickable(role = Role.Button, onClick = onOpenSearch)
-                        .padding(horizontal = 20.dp),
+                        .semantics { contentDescription = "Open app drawer" }
+                        .clickable(role = Role.Button, onClick = onOpenDrawer)
+                        .padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(
-                        painter = painterResource(DsR.drawable.ic_aether_search),
+                        painter = painterResource(DsR.drawable.ic_aether_chevron_up),
                         contentDescription = null,
-                        tint = AetherThemeTokens.colors.cyan,
-                        modifier = Modifier.size(20.dp),
+                        tint = secondaryInk,
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
-                        text = "Search apps or swipe up",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = primaryInk.copy(alpha = 0.72f),
+                        text = "Apps",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 13.5.sp,
+                            shadow = labelShadow,
+                        ),
+                        color = secondaryInk,
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    AetherThemeTokens.colors.accent,
-                                    AetherThemeTokens.colors.accentSecondary,
-                                ),
-                            ),
-                        )
-                        .clickable(role = Role.Button, onClick = onOpenDrawer),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        painter = painterResource(DsR.drawable.ic_aether_apps),
-                        contentDescription = "Open app drawer",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp),
+                    QuickNavLabel(
+                        label = "Add",
+                        accentColor = Color.Transparent,
+                        inkColor = secondaryInk,
+                        shadow = labelShadow,
+                        onClick = { showShortcutPicker = true },
+                    )
+                    QuickNavLabel(
+                        label = "Widgets",
+                        accentColor = Color.Transparent,
+                        inkColor = secondaryInk,
+                        shadow = labelShadow,
+                        onClick = onOpenWidgets,
+                    )
+                    QuickNavLabel(
+                        label = "Settings",
+                        accentColor = Color.Transparent,
+                        inkColor = secondaryInk,
+                        shadow = labelShadow,
+                        onClick = onOpenSettings,
                     )
                 }
             }
@@ -796,8 +921,8 @@ fun HomeScreen(
         // Folder Bottom Sheet
         AnimatedVisibility(
             visible = activeFolder != null,
-            enter = AetherTransitions.overlayEnter(prefs.reduceAnimations),
-            exit = AetherTransitions.overlayExit(prefs.reduceAnimations),
+            enter = AetherTransitions.overlayEnter(animationScale),
+            exit = AetherTransitions.overlayExit(animationScale),
         ) {
             activeFolder?.let { folder ->
                 FolderBottomSheetOverlay(
@@ -810,6 +935,8 @@ fun HomeScreen(
                     onAddApp = { viewModel.addAppToFolder(folder, it) },
                     onRemoveApp = { viewModel.removeAppFromFolder(folder.id, it) },
                     onReorderApps = { viewModel.reorderFolderApps(folder.id, it) },
+                    hapticEnabled = state.hapticGesturesEnabled,
+                    animationScale = animationScale,
                 )
             }
         }
@@ -892,6 +1019,14 @@ fun HomeScreen(
 
         // Long-press app actions sheet
         contextApp?.let { app ->
+            val appIcon = rememberLazyAppIcon(
+                appKey = app.key,
+                packageName = app.packageName,
+                activityName = app.activityName,
+                userSerial = app.userSerial,
+                versionCode = app.lastUpdatedMs,
+                size = 36.dp,
+            )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -905,6 +1040,14 @@ fun HomeScreen(
                     title = app.displayLabel,
                     subtitleMono = app.packageName,
                     onClose = { contextApp = null },
+                    headerActions = {
+                        AetherIconTile(
+                            size = 36.dp,
+                            shape = AetherShapes.medium,
+                            bitmap = appIcon,
+                            iconRes = if (appIcon == null) DsR.drawable.ic_aether_apps else null,
+                        )
+                    },
                     modifier = Modifier.clickable(enabled = false) {},
                 ) {
                     AetherSettingsRow(
@@ -1076,24 +1219,26 @@ private fun QuickNavLabel(
 ) {
     Row(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 4.dp, horizontal = 2.dp),
+            .padding(vertical = 8.dp, horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(5.dp)
-                .clip(CircleShape)
-                .background(accentColor),
-        )
+        if (accentColor != Color.Transparent) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(accentColor),
+            )
+        }
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 0.6.sp,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Normal,
                 shadow = shadow,
             ),
             color = inkColor,

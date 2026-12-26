@@ -44,17 +44,33 @@ enum class ThemePolarity { DARK, LIGHT, SYSTEM }
 enum class SurfaceTheme { OBSIDIAN_NEUTRAL, SWISS_PAPER }
 
 enum class AccentPalette(val displayName: String, val hexLabel: String) {
-    AURORA_BLUE("Aurora Blue", "#4F9EFF"),
-    CYBER_CYAN("Cyber Cyan", "#22D3EE"),
-    ELECTRIC_VIOLET("Electric Violet", "#8B5CF6"),
-    SOFT_LAVENDER("Soft Lavender", "#C4B5FD"),
+    AURORA_BLUE("Cobalt", "#2563EB"),
+    CYBER_CYAN("Sky", "#0EA5E9"),
+    ELECTRIC_VIOLET("Graphite", "#71717A"),
+    SOFT_LAVENDER("Emerald", "#10B981"),
 }
 
 enum class IconMaskShape { SQUIRCLE, CIRCLE, SHARP }
 
 enum class IconPackMode { AETHER_MONOCHROME, SYSTEM_ADAPTIVE }
 
-enum class GestureTrigger { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, SWIPE_RIGHT, PINCH_IN, LONG_PRESS, TWO_FINGER_TAP }
+enum class GestureTrigger {
+    SWIPE_UP,
+    SWIPE_DOWN,
+    SWIPE_LEFT,
+    SWIPE_RIGHT,
+    DOUBLE_TAP,
+    LONG_PRESS,
+    PINCH_IN,
+    TWO_FINGER_TAP,
+}
+
+enum class AnimationIntensity(val label: String, val scale: Float) {
+    OFF("Off", 0f),
+    SUBTLE("Subtle", 0.6f),
+    SMOOTH("Smooth", 1.0f),
+    EXPRESSIVE("Expressive", 1.25f),
+}
 
 enum class GestureActionType {
     NONE,
@@ -318,6 +334,13 @@ enum class AppFontFamily(
     JERSEY_15("Jersey 15", "Sharp retro pixel display", "Google Fonts", FontCategory.BOLD, isVariable = false),
     METAL_MANIA("Metal Mania", "Bold dramatic display", "Google Fonts", FontCategory.BOLD, isVariable = false),
     PLAYWRITE_FR_TRAD_GUIDES("Playwrite FR Trad", "Guided French cursive", "Google Fonts", FontCategory.ELEGANT, isVariable = false),
+    BEBAS_NEUE("Bebas Neue", "Tall condensed editorial display", "Google Fonts", FontCategory.BOLD, isVariable = false),
+    CAVEAT("Caveat", "Natural handwritten script", "Google Fonts", FontCategory.ELEGANT, isVariable = true),
+    CORINTHIA("Corinthia", "Graceful formal calligraphy", "Google Fonts", FontCategory.ELEGANT, isVariable = false),
+    EDU_VIC_WA_NT_HAND("Edu VIC Hand", "Clean legible handwriting", "Google Fonts", FontCategory.ROUNDED, isVariable = true),
+    LOBSTER_TWO("Lobster Two", "Warm retro brush script", "Google Fonts", FontCategory.ELEGANT, isVariable = false),
+    PLAYWRITE_NZ_GUIDES("Playwrite NZ Guides", "Guided New Zealand cursive", "Google Fonts", FontCategory.ELEGANT, isVariable = false),
+    SMOOCH_SANS("Smooch Sans", "Crisp narrow geometric sans", "Google Fonts", FontCategory.MINIMAL, isVariable = true),
     CUSTOM("Custom Font", "Imported or downloaded typeface", "Library", FontCategory.CUSTOM, license = "User / OFL", isVariable = false),
 }
 
@@ -333,7 +356,7 @@ object WallpaperPresets {
     const val OBSIDIAN_RIDGE = "obsidian_ridge"
     const val SOLID = "solid"
     const val GALLERY = "gallery"
-    const val DEFAULT = AURORA_NEBULA
+    const val DEFAULT = SOLID
 }
 
 enum class HomeClockStyle(val label: String) {
@@ -355,6 +378,8 @@ enum class DrawerLayoutMode(val label: String) {
 enum class DrawerSortMode(val label: String) {
     ALPHABETICAL("A–Z"),
     RECENTLY_UPDATED("Recent"),
+    RECENTLY_USED("Most Used"),
+    CUSTOM("Custom"),
     REVERSE_ALPHA("Z–A"),
 }
 
@@ -398,7 +423,7 @@ data class LauncherPreferences(
     val iconOverrides: Map<String, String> = emptyMap(),
     val fontFamily: AppFontFamily = AppFontFamily.PLUS_JAKARTA_SANS,
     val fontApplyScope: FontApplyScope = FontApplyScope.ALL,
-    val fontWeight: AppFontWeight = AppFontWeight.MEDIUM,
+    val fontWeight: AppFontWeight = AppFontWeight.REGULAR,
     val activeManagedFontId: String? = null,
     val customFontPath: String? = null,
     val customFontName: String? = null,
@@ -412,13 +437,13 @@ data class LauncherPreferences(
     val wallpaperZoom: Float = 1.0f,
     val wallpaperOffsetX: Float = 0f,
     val wallpaperOffsetY: Float = 0f,
-    val scrimAlpha: Float = 0.15f,
+    val scrimAlpha: Float = 0.0f,
     val scrimTone: WallpaperScrimTone = WallpaperScrimTone.AUTO,
     val wallpaperBlurDp: Float = 0f,
     val wallpaperOpacity: Float = 1.0f,
     // App Drawer Wallpaper (independent!)
     val drawerSameAsHome: Boolean = true,
-    val drawerWallpaperId: String = WallpaperPresets.MIDNIGHT_IRIS,
+    val drawerWallpaperId: String = WallpaperPresets.SOLID,
     val drawerActiveWallpaperLibraryId: String? = null,
     val drawerCustomWallpaperPath: String? = null,
     val drawerCustomWallpaperVersion: Long = 0L,
@@ -426,7 +451,7 @@ data class LauncherPreferences(
     val drawerWallpaperZoom: Float = 1.0f,
     val drawerWallpaperOffsetX: Float = 0f,
     val drawerWallpaperOffsetY: Float = 0f,
-    val drawerScrimAlpha: Float = 0.42f,
+    val drawerScrimAlpha: Float = 0.35f,
     val drawerScrimTone: WallpaperScrimTone = WallpaperScrimTone.AUTO,
     val drawerWallpaperBlurDp: Float = 0f,
     val drawerWallpaperOpacity: Float = 1.0f,
@@ -435,16 +460,16 @@ data class LauncherPreferences(
     val useWallpaperAccent: Boolean = false,
     val extractedAccentArgb: Long? = null,
     val extractedSecondaryArgb: Long? = null,
-    // Independent Visual Effects
-    val gradientVignetteEnabled: Boolean = true,
-    val textShadowEnabled: Boolean = true,
+    // Independent Visual Effects (off by default for calm Swiss OLED clarity)
+    val gradientVignetteEnabled: Boolean = false,
+    val textShadowEnabled: Boolean = false,
     val starParticlesEnabled: Boolean = false,
     val twinkleEnabled: Boolean = false,
-    val glowEffectsEnabled: Boolean = true,
+    val glowEffectsEnabled: Boolean = false,
     val clockAnimationsEnabled: Boolean = true,
     val listAnimationsEnabled: Boolean = true,
-    val ambientBackgroundEffectsEnabled: Boolean = true,
-    // Home & Drawer Customization (Phase 3 & Phase 7)
+    val ambientBackgroundEffectsEnabled: Boolean = false,
+    // Home & Drawer Customization (Phase 3, Phase 7 & Phase 11)
     val homeClockStyle: HomeClockStyle = HomeClockStyle.INLINE,
     val homeClockScale: Float = 1.0f,
     val homeDateFormat: HomeDateFormat = HomeDateFormat.SHORT_UPPER,
@@ -459,8 +484,12 @@ data class LauncherPreferences(
     val drawerIconSizeDp: Int = 40,
     val drawerSortMode: DrawerSortMode = DrawerSortMode.ALPHABETICAL,
     val drawerShowLabels: Boolean = true,
+    val drawerLabelScale: Float = 1.0f,
+    val drawerSectionSpacingDp: Int = 16,
     val drawerShowRecentSection: Boolean = true,
     val drawerShowFavoritesSection: Boolean = true,
+    val drawerShowCategories: Boolean = false,
+    val drawerCustomOrder: List<String> = emptyList(),
     val folderStyle: FolderStyle = FolderStyle.SQUIRCLE,
     val folderIconPreviewMode: FolderIconPreviewMode = FolderIconPreviewMode.GRID_2X2,
     val recentSearchQueries: List<String> = emptyList(),
@@ -472,6 +501,8 @@ data class LauncherPreferences(
     val notificationDotsEnabled: Boolean = true,
     val inlinePreviewsEnabled: Boolean = true,
     val hapticGesturesEnabled: Boolean = true,
+    val gesturesEnabled: Boolean = true,
+    val animationIntensity: AnimationIntensity = AnimationIntensity.SMOOTH,
     val onboardingCompleted: Boolean = false,
 )
 

@@ -5,6 +5,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26 (Swiss OLED Editorial Revamp)
+
+### Added
+- **7 New Bundled SIL OFL 1.1 Typefaces (21 total):** `Bebas Neue`, `Caveat`, `Corinthia`, `Edu VIC WA NT Hand`, `Lobster Two`, `Playwrite NZ Guides`, and `Smooch Sans` integrated globally and inside `FontPickerPane` alongside existing families.
+- **Unified 1.75 px Lucide-Style Icon System (29 vectors):** Redesigned all 13 existing `ic_aether_*` vector drawables and added 16 new matching 24×24 stroke icons (`chevron_up`, `chevron_down`, `type`, `image`, `layers`, `sliders`, `shield`, `info`, `trash`, `grid`, `list`, `clock`, `compass`, `calendar`, `sun`, `battery`).
+- **Phase 10 — Advanced Gestures, Motion & Accessibility:** Added `SWIPE_LEFT` trigger (8 configurable gestures total), 36 dp side edge guards protecting system Back gestures, `AnimationIntensity` setting (`Off`, `Subtle`, `Smooth`, `Expressive`) observing OS `ANIMATOR_DURATION_SCALE`, hoisted scroll states across Home/Drawer/Settings, layered `BackHandler`, TalkBack `customActions`, 48 dp minimum touch targets, and unified haptic gating.
+- **Phase 11 — Advanced App Management & Organization:** Added `DrawerSortMode.RECENTLY_USED` and `CUSTOM`, offline `AppCategorizer` with unit tests, `drawerLabelScale`, `drawerSectionSpacingDp`, `drawerShowCategories`, `drawerCustomOrder`, folder drag-and-drop reordering with atomic Room transaction cleanup, and upgraded `AppManagementPane` (real icons, filter bar, Favorites reorder, custom Order tab, App Info & Uninstall shortcuts).
+
+### Changed
+- **Complete Swiss OLED Editorial UI Revamp:** Replaced the previous navy/violet/cyan Aurora neon aesthetic with true deep OLED black (`#08090B`) / crisp Swiss paper (`#FAFAFA`), subtle 1 px structural hairlines (`#22252A` / `#E4E4E7`), a single surgical cobalt accent (`#2563EB`), zero unnecessary glowing cards or gradients, and natural editorial typography across Onboarding, Home, App Drawer, Search, Widget Canvas, Settings Hub, Theme Picker, Fonts Studio, Wallpaper Customizer, and About.
+- **Clean Defaults:** Default wallpaper set to `Pure OLED` (`SOLID`), default font weight `Regular`, scrim `0%`, vignette/glow/text-shadow/ambient-wash disabled by default (all remain optional in settings).
+- **Accent Palette Labels:** Renamed display labels to `Cobalt` (`#2563EB`), `Sky` (`#0EA5E9`), `Graphite` (`#71717A`), and `Emerald` (`#10B981`) while keeping enum keys intact for 100% backup compatibility.
+- **Versioning:** Bumped `appVersionName` to **`2.0.0`** and `appVersionCode` to **`5`** (`app.aether.launcher`).
+
 ## [1.0.0] - 2026-12-26 (Stable Release)
 
 ### Added
