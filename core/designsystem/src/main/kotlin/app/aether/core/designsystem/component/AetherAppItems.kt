@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.aether.core.designsystem.theme.AetherShapes
 import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
@@ -101,7 +103,8 @@ fun AetherNotificationDot(
 
 /**
  * One-handed Home Screen favorite app or folder row matching Stitch `home_screen`.
- * Minimum 48dp touch height, crisp single-line ellipsis for long app labels.
+ * Minimum 48dp touch height, crisp single-line ellipsis for long app labels,
+ * wallpaper-independent foreground colors, and optional text legibility shadow.
  */
 @Composable
 fun AetherFavoriteAppRow(
@@ -112,6 +115,11 @@ fun AetherFavoriteAppRow(
     iconBitmap: ImageBitmap? = null,
     @DrawableRes fallbackIconRes: Int? = null,
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    iconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+    iconBorderColor: Color = AetherThemeTokens.colors.divider.copy(alpha = 0.85f),
+    labelColor: Color = MaterialTheme.colorScheme.onBackground,
+    secondaryColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    textShadow: Shadow? = null,
     iconShape: Shape = CircleShape,
     hasNotification: Boolean = false,
     trailingCount: Int? = null,
@@ -127,7 +135,7 @@ fun AetherFavoriteAppRow(
                 onClick = onClick,
                 onLongClick = onLongClick,
             )
-            .padding(horizontal = AetherSpacing.Sm, vertical = AetherSpacing.Sm),
+            .padding(horizontal = AetherSpacing.Sm, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AetherIconTile(
@@ -136,14 +144,19 @@ fun AetherFavoriteAppRow(
             bitmap = iconBitmap,
             iconRes = fallbackIconRes,
             iconTint = iconTint,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
-            borderColor = AetherThemeTokens.colors.divider.copy(alpha = 0.85f),
+            containerColor = iconContainerColor,
+            borderColor = iconBorderColor,
         )
-        Spacer(modifier = Modifier.width(AetherSpacing.Md))
+        Spacer(modifier = Modifier.width(18.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-            color = MaterialTheme.colorScheme.onBackground,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Medium,
+                fontSize = 17.sp,
+                letterSpacing = (-0.15).sp,
+                shadow = textShadow,
+            ),
+            color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -157,16 +170,16 @@ fun AetherFavoriteAppRow(
                 Spacer(modifier = Modifier.width(AetherSpacing.Sm))
                 Text(
                     text = trailingCount.toString(),
-                    style = AetherThemeTokens.extraTypography.monoSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = AetherThemeTokens.extraTypography.monoSmall.copy(shadow = textShadow),
+                    color = secondaryColor,
                 )
             }
             trailingHint != null -> {
                 Spacer(modifier = Modifier.width(AetherSpacing.Sm))
                 Text(
                     text = trailingHint,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall.copy(shadow = textShadow),
+                    color = secondaryColor,
                 )
             }
         }

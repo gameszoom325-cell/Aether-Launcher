@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+### Added
+- **Customizable Wallpaper System (UI-Independent):**
+  - Zero-permission gallery wallpaper import via Android Photo Picker (`PickVisualMedia`) with `OpenDocument` fallback.
+  - Internal app-private wallpaper persistence (`WallpaperStorageManager`) with safe downsampling and EXIF orientation rotation so selected wallpapers survive launcher restarts.
+  - Independent scaling modes (`Crop`, `Fit`, `Width`), zoom (`1.0x–3.0x`), horizontal/vertical position sliders, quick alignment anchors (`Top`, `Center`, `Bottom`), and live pinch-to-zoom / drag-to-pan preview inside `WallpaperCustomizerPane`.
+  - Built-in default (*Obsidian Ridge*), procedural `Horizon`, `Deep Void`, and `Solid` presets plus one-tap reset and custom photo removal.
+  - Contrast-aware readability system with `Auto` / `Dark scrim` / `Light scrim` tones, scrim opacity (`0%–95%`), directional edge gradient vignette, and optional text legibility shadow.
+- **Independent Visual Effects (`core/designsystem/effects`):**
+  - Decoupled toggleable components: `StarParticleLayer`, `TwinkleLayer`, `AmbientGlowLayer`, `SubtleBackgroundAuraLayer`, `AetherClockDisplay`, `FloatingLetterIndicator`, and `AetherTransitions` + `aetherListEntrance`.
+  - None of the atmospheric or star effects are mandatory — star particles and twinkle default to off.
+
+### Changed
+- **Minimalist Clock & Typography:** Elevated hero display clock (`58.sp`, `-1.8.sp` tracking, tabular numerals `tnum`) with rolling digit transitions, gentle breathing colon pulse, and tracked uppercase editorial date.
+- **App Drawer Navigation:** Upgraded A–Z navigation rail with spring wave magnification and an independent crossfading `FloatingLetterIndicator` with optional glow halo.
+- **Theme-Safe Home Surface:** Fixed hardcoded dark background/scrim on Home so Light and Dark polarities stay consistent across all wallpapers.
+- **Backup Codec:** Sanitized `wallpaperZoom`, `wallpaperOffsetX`, and `wallpaperOffsetY` bounds on JSON import while preserving backward compatibility with v1 backups.
+- **Versioning:** Bumped `appVersionName` to `0.1.1` and `appVersionCode` to `2`.
+
 ## [0.1.0-alpha] - 2026-12-26 (Pre-release)
 
 ### Added (Phase 4 — System UX & Settings)

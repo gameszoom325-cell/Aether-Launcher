@@ -8,6 +8,7 @@ import app.aether.core.data.FolderRepository
 import app.aether.core.data.PreferencesRepository
 import app.aether.core.model.AppEntry
 import app.aether.core.model.FolderInfo
+import app.aether.core.model.LauncherPreferences
 import app.aether.core.system.device.BatteryStatus
 import app.aether.core.system.device.ClockTick
 import app.aether.core.system.device.DeviceStatusMonitor
@@ -36,12 +37,12 @@ data class HomeUiState(
     val folders: ImmutableList<FolderInfo> = persistentListOf(),
     val allApps: ImmutableList<AppEntry> = persistentListOf(),
     val notificationCounts: ImmutableMap<String, Int> = persistentMapOf(),
-    val notificationDotsEnabled: Boolean = true,
-    val wallpaperId: String = "obsidian_ridge",
-    val scrimAlpha: Float = 0.75f,
-    val showIconsOnHome: Boolean = true,
-    val hapticGesturesEnabled: Boolean = true,
-)
+    val prefs: LauncherPreferences = LauncherPreferences(),
+) {
+    val notificationDotsEnabled: Boolean get() = prefs.notificationDotsEnabled
+    val showIconsOnHome: Boolean get() = prefs.showIconsOnHome
+    val hapticGesturesEnabled: Boolean get() = prefs.hapticGesturesEnabled
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -69,11 +70,7 @@ class HomeViewModel @Inject constructor(
             folders = folders.toImmutableList(),
             allApps = all.filter { !it.isHidden }.toImmutableList(),
             notificationCounts = notifs.countsByPackage.toImmutableMap(),
-            notificationDotsEnabled = prefs.notificationDotsEnabled,
-            wallpaperId = prefs.wallpaperId,
-            scrimAlpha = prefs.scrimAlpha,
-            showIconsOnHome = prefs.showIconsOnHome,
-            hapticGesturesEnabled = prefs.hapticGesturesEnabled,
+            prefs = prefs,
         )
     }.stateIn(
         scope = viewModelScope,

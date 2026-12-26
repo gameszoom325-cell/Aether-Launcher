@@ -41,6 +41,9 @@ data class DrawerUiState(
     val filteredApps: ImmutableList<AppEntry> = persistentListOf(),
     val totalAppCount: Int = 0,
     val hapticGesturesEnabled: Boolean = true,
+    val glowEffectsEnabled: Boolean = true,
+    val listAnimationsEnabled: Boolean = true,
+    val reduceAnimations: Boolean = false,
 )
 
 @HiltViewModel
@@ -117,6 +120,9 @@ class DrawerViewModel @Inject constructor(
             filteredApps = filtered.toImmutableList(),
             totalAppCount = visible.size,
             hapticGesturesEnabled = prefs.hapticGesturesEnabled,
+            glowEffectsEnabled = prefs.glowEffectsEnabled,
+            listAnimationsEnabled = prefs.listAnimationsEnabled,
+            reduceAnimations = prefs.reduceAnimations,
         )
     }.stateIn(
         scope = viewModelScope,

@@ -45,8 +45,8 @@ private enum class SettingsPage {
 @Composable
 fun SettingsScreen(
     onBack: () -> Unit,
-    appVersion: String = "0.1.0-alpha",
-    appVersionCode: Int = 1,
+    appVersion: String = "0.1.1",
+    appVersionCode: Int = 2,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -68,7 +68,7 @@ fun SettingsScreen(
     ) {
         when (page) {
             SettingsPage.THEME -> ThemePickerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
-            SettingsPage.WALLPAPER -> WallpaperPickerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
+            SettingsPage.WALLPAPER -> WallpaperCustomizerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
             SettingsPage.GESTURES -> GestureSettingsPane(state, viewModel, onBack = { page = SettingsPage.HUB })
             SettingsPage.BACKUP -> BackupRestorePane(state, appVersion, viewModel, onBack = { page = SettingsPage.HUB })
             SettingsPage.ABOUT -> AboutPane(
@@ -83,6 +83,7 @@ fun SettingsScreen(
             SettingsPage.HUB -> {
                 val notifGranted = remember { NotificationBadgeStore.isAccessGranted(context) }
                 val q = searchQuery.trim().lowercase()
+                val appearanceKeywords = "theme polarity accent wallpaper gallery crop scale position scrim effects stars twinkle glow clock animations appearance icon"
 
                 AetherTopBar(
                     title = "Settings",
@@ -103,7 +104,14 @@ fun SettingsScreen(
                         onClear = { searchQuery = "" },
                     )
 
-                    if (q.isEmpty() || "theme accent wallpaper scrim appearance icon".contains(q) || q in "theme polarity accent wallpaper scrim icon") {
+                    if (q.isEmpty() || appearanceKeywords.contains(q)) {
+                        val wallpaperLabel = when (state.prefs.wallpaperId) {
+                            "gallery" -> "Gallery photo"
+                            "monochrome_horizon" -> "Monochrome Horizon"
+                            "deep_void" -> "Deep Void"
+                            "solid" -> "Solid"
+                            else -> "Default"
+                        }
                         AetherSectionHeader(title = "Appearance")
                         AetherCard {
                             AetherSettingsRow(
@@ -114,8 +122,8 @@ fun SettingsScreen(
                             )
                             AetherHairlineDivider()
                             AetherSettingsRow(
-                                title = "Wallpaper & Scrim",
-                                subtitle = "${state.prefs.wallpaperId} · ${(state.prefs.scrimAlpha * 100).toInt()}% scrim",
+                                title = "Wallpaper & Effects",
+                                subtitle = "$wallpaperLabel · ${(state.prefs.scrimAlpha * 100).toInt()}% scrim",
                                 leadingIconRes = DsR.drawable.ic_aether_apps,
                                 onClick = { page = SettingsPage.WALLPAPER },
                             )

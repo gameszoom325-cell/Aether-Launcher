@@ -6,18 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,12 +23,14 @@ import androidx.navigation.compose.rememberNavController
 import app.aether.core.data.PreferencesRepository
 import app.aether.core.designsystem.component.AetherIconLoader
 import app.aether.core.designsystem.component.LocalAetherIconLoader
-import app.aether.core.designsystem.theme.AetherMotion
+import app.aether.core.designsystem.effects.AetherTransitions
+import app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap
 import app.aether.core.designsystem.theme.AetherTheme
 import app.aether.core.model.IconCacheKey
 import app.aether.core.model.LauncherPreferences
 import app.aether.core.model.ThemePolarity
 import app.aether.core.system.icons.AetherIconEngine
+import app.aether.core.system.wallpaper.WallpaperStorageManager
 import app.aether.feature.drawer.AppDrawerScreen
 import app.aether.feature.home.HomeScreen
 import app.aether.feature.onboarding.OnboardingScreen
@@ -74,6 +72,9 @@ class HomeActivity : ComponentActivity() {
     @Inject
     lateinit var preferencesRepository: PreferencesRepository
 
+    @Inject
+    lateinit var wallpaperStorageManager: WallpaperStorageManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -90,6 +91,14 @@ class HomeActivity : ComponentActivity() {
                 ThemePolarity.DARK -> true
                 ThemePolarity.LIGHT -> false
                 ThemePolarity.SYSTEM -> isSystemInDarkTheme()
+            }
+
+            var customWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(prefs.customWallpaperPath, prefs.customWallpaperVersion) {
+                customWallpaperBitmap = wallpaperStorageManager.loadBitmap(
+                    path = prefs.customWallpaperPath,
+                    version = prefs.customWallpaperVersion,
+                )?.asImageBitmap()
             }
 
             LaunchedEffect(darkTheme) {
@@ -120,34 +129,19 @@ class HomeActivity : ComponentActivity() {
 
             val startDest: Any = if (prefs.onboardingCompleted) HomeRoute else OnboardingRoute
 
-            CompositionLocalProvider(LocalAetherIconLoader provides iconLoader) {
+            CompositionLocalProvider(
+                LocalAetherIconLoader provides iconLoader,
+                LocalCustomWallpaperBitmap provides customWallpaperBitmap,
+            ) {
                 AetherTheme(darkTheme = darkTheme) {
                     val navController = rememberNavController()
                     NavHost(
                         navController = navController,
                         startDestination = startDest,
-                        enterTransition = {
-                            if (prefs.reduceAnimations) EnterTransition.None
-                            else fadeIn(tween(AetherMotion.SURFACE_ENTER_MS)) +
-                                slideInVertically(
-                                    tween(AetherMotion.SURFACE_ENTER_MS, easing = AetherMotion.SurfaceEnterEasing),
-                                ) { it / 10 }
-                        },
-                        exitTransition = {
-                            if (prefs.reduceAnimations) ExitTransition.None
-                            else fadeOut(tween(AetherMotion.SURFACE_EXIT_MS))
-                        },
-                        popEnterTransition = {
-                            if (prefs.reduceAnimations) EnterTransition.None
-                            else fadeIn(tween(AetherMotion.STATE_CHANGE_MS))
-                        },
-                        popExitTransition = {
-                            if (prefs.reduceAnimations) ExitTransition.None
-                            else fadeOut(tween(AetherMotion.SURFACE_EXIT_MS)) +
-                                slideOutVertically(
-                                    tween(AetherMotion.SURFACE_EXIT_MS, easing = AetherMotion.SurfaceExitEasing),
-                                ) { it / 10 }
-                        },
+                        enterTransition = { AetherTransitions.screenEnter(prefs.reduceAnimations) },
+                        exitTransition = { AetherTransitions.screenExit(prefs.reduceAnimations) },
+                        popEnterTransition = { AetherTransitions.screenPopEnter(prefs.reduceAnimations) },
+                        popExitTransition = { AetherTransitions.screenPopExit(prefs.reduceAnimations) },
                     ) {
                         composable<OnboardingRoute> {
                             OnboardingScreen(

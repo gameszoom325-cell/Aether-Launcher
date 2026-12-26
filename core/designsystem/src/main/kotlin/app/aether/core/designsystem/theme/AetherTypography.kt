@@ -64,6 +64,21 @@ data class AetherExtraTypography(
         lineHeight = 14.sp,
         letterSpacing = 0.8.sp,
     ),
+    val clockDisplayHero: TextStyle = TextStyle(
+        fontFamily = RedHatDisplayFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 58.sp,
+        lineHeight = 62.sp,
+        letterSpacing = (-1.8).sp,
+        fontFeatureSettings = "tnum",
+    ),
+    val editorialDate: TextStyle = TextStyle(
+        fontFamily = CommissionerFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 1.6.sp,
+    ),
 )
 
 val LocalAetherExtraTypography = staticCompositionLocalOf { AetherExtraTypography() }

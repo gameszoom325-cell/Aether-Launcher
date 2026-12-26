@@ -31,7 +31,7 @@ private val BUILTIN_SETTING_SHORTCUTS = listOf(
     SearchResult.SettingShortcut("settings_hub", "Settings", "Preferences & system", "settings", 400),
     SearchResult.SettingShortcut("settings_theme", "Theme & Polarity", "Obsidian Neutral · Swiss Paper", "settings", 380),
     SearchResult.SettingShortcut("settings_gestures", "Gesture Settings", "Swipe, double tap, pinch", "settings", 380),
-    SearchResult.SettingShortcut("settings_wallpaper", "Wallpaper & Scrim", "Readability overlay", "settings", 380),
+    SearchResult.SettingShortcut("settings_wallpaper", "Wallpaper & Effects", "Gallery, framing & visual effects", "settings", 380),
     SearchResult.SettingShortcut("settings_backup", "Backup & Restore", "Local JSON snapshot", "settings", 360),
 )
 

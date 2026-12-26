@@ -66,6 +66,19 @@ data class GestureBinding(
     val actionTarget: String? = null,
 )
 
+enum class WallpaperScaleMode { CROP, FIT, FILL_WIDTH }
+
+enum class WallpaperScrimTone { AUTO, DARK, LIGHT }
+
+object WallpaperPresets {
+    const val OBSIDIAN_RIDGE = "obsidian_ridge"
+    const val MONOCHROME_HORIZON = "monochrome_horizon"
+    const val DEEP_VOID = "deep_void"
+    const val SOLID = "solid"
+    const val GALLERY = "gallery"
+    const val DEFAULT = OBSIDIAN_RIDGE
+}
+
 /**
  * Snapshot of user preferences persisted via Jetpack DataStore.
  */
@@ -75,8 +88,23 @@ data class LauncherPreferences(
     val surfaceTheme: SurfaceTheme = SurfaceTheme.OBSIDIAN_NEUTRAL,
     val iconPackMode: IconPackMode = IconPackMode.AETHER_MONOCHROME,
     val iconMaskShape: IconMaskShape = IconMaskShape.SQUIRCLE,
-    val wallpaperId: String = "obsidian_ridge",
-    val scrimAlpha: Float = 0.75f,
+    val wallpaperId: String = WallpaperPresets.DEFAULT,
+    val customWallpaperPath: String? = null,
+    val customWallpaperVersion: Long = 0L,
+    val wallpaperScaleMode: WallpaperScaleMode = WallpaperScaleMode.CROP,
+    val wallpaperZoom: Float = 1.0f,
+    val wallpaperOffsetX: Float = 0f,
+    val wallpaperOffsetY: Float = 0f,
+    val scrimAlpha: Float = 0.65f,
+    val scrimTone: WallpaperScrimTone = WallpaperScrimTone.AUTO,
+    val gradientVignetteEnabled: Boolean = true,
+    val textShadowEnabled: Boolean = true,
+    val starParticlesEnabled: Boolean = false,
+    val twinkleEnabled: Boolean = false,
+    val glowEffectsEnabled: Boolean = true,
+    val clockAnimationsEnabled: Boolean = true,
+    val listAnimationsEnabled: Boolean = true,
+    val ambientBackgroundEffectsEnabled: Boolean = true,
     val oneHandedMode: Boolean = true,
     val showIconsOnHome: Boolean = true,
     val reduceAnimations: Boolean = false,

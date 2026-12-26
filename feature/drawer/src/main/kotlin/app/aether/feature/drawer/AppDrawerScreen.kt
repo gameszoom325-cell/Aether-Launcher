@@ -1,5 +1,8 @@
 package app.aether.feature.drawer
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -62,6 +66,7 @@ import app.aether.core.designsystem.component.AetherSearchPill
 import app.aether.core.designsystem.component.AetherSectionHeader
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.rememberLazyAppIcon
+import app.aether.core.designsystem.effects.FloatingLetterIndicator
 import app.aether.core.designsystem.theme.AetherShapes
 import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
@@ -69,6 +74,7 @@ import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.model.AppEntry
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * Aether App Drawer matching Stitch `app_drawer`.
@@ -244,26 +250,15 @@ fun AppDrawerScreen(
             }
         }
 
-        // Subtle floating letter indicator while scrubbing the A-Z rail
-        activeRailLetter?.let { letter ->
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 56.dp)
-                    .size(56.dp),
-                shape = AetherShapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(AetherSize.Hairline, AetherThemeTokens.colors.accent),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = letter,
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = AetherThemeTokens.colors.accent,
-                    )
-                }
-            }
-        }
+        // Independent floating letter indicator while scrubbing the A-Z rail
+        FloatingLetterIndicator(
+            letter = activeRailLetter,
+            glowEnabled = state.glowEffectsEnabled,
+            animationsEnabled = state.listAnimationsEnabled && !state.reduceAnimations,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 52.dp),
+        )
 
         // Long-press app actions sheet
         contextApp?.let { app ->
@@ -598,22 +593,62 @@ private fun AlphabetRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        letters.forEach { letter ->
-            val selected = letter == activeLetter
+        letters.forEachIndexed { index, letter ->
+            val activeIndex = activeLetter?.let { letters.indexOf(it) } ?: -1
+            val distance = if (activeIndex >= 0) abs(index - activeIndex) else 99
+            val selected = distance == 0
+            val targetScale = when (distance) {
+                0 -> 1.38f
+                1 -> 1.18f
+                2 -> 1.06f
+                else -> 1f
+            }
+            val targetShiftX = when (distance) {
+                0 -> -18f
+                1 -> -9f
+                2 -> -3f
+                else -> 0f
+            }
+            val scale by animateFloatAsState(
+                targetValue = targetScale,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "rail_scale",
+            )
+            val shiftX by animateFloatAsState(
+                targetValue = targetShiftX,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+                label = "rail_shift",
+            )
             Box(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .padding(vertical = 1.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = shiftX
+                    }
                     .clip(CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = letter,
                     style = AetherThemeTokens.extraTypography.monoSmall.copy(
-                        fontSize = if (selected) 12.sp else 10.sp,
+                        fontSize = 10.sp,
                         lineHeight = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     ),
-                    color = if (selected) AetherThemeTokens.colors.accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = when {
+                        selected -> AetherThemeTokens.colors.accent
+                        distance == 1 -> MaterialTheme.colorScheme.onSurface
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         }

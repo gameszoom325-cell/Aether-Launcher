@@ -4,9 +4,6 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,15 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -56,9 +48,6 @@ import app.aether.core.designsystem.component.AetherSegmentedControl
 import app.aether.core.designsystem.component.AetherSettingsRow
 import app.aether.core.designsystem.component.AetherSwitch
 import app.aether.core.designsystem.component.AetherTopBar
-import app.aether.core.designsystem.theme.AetherColors
-import app.aether.core.designsystem.theme.AetherShapes
-import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.model.GestureActionType
@@ -172,123 +161,6 @@ internal fun ThemePickerPane(
         }
         Box(modifier = Modifier.padding(AetherSpacing.PageMargin)) {
             AetherPrimaryButton(text = "Done", onClick = onBack)
-        }
-    }
-}
-
-@Composable
-internal fun WallpaperPickerPane(
-    state: SettingsUiState,
-    viewModel: SettingsViewModel,
-    onBack: () -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        AetherTopBar(title = "Wallpaper & Scrim", onBack = onBack)
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = AetherSpacing.PageMargin),
-            verticalArrangement = Arrangement.spacedBy(AetherSpacing.Md),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AetherSpacing.SmMd),
-            ) {
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(190.dp)
-                        .clip(AetherShapes.medium)
-                        .clickable { viewModel.setWallpaper("obsidian_ridge") },
-                    shape = AetherShapes.medium,
-                    border = BorderStroke(
-                        AetherSize.Hairline,
-                        if (state.prefs.wallpaperId == "obsidian_ridge") AetherThemeTokens.colors.accent
-                        else AetherThemeTokens.colors.divider,
-                    ),
-                ) {
-                    Box {
-                        Image(
-                            painter = painterResource(DsR.drawable.wallpaper_obsidian_ridge),
-                            contentDescription = "Obsidian Ridge",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .fillMaxWidth()
-                                .background(AetherColors.DarkBackground.copy(alpha = 0.72f))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Text(
-                                text = "Obsidian Ridge",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AetherColors.DarkOnSurface,
-                            )
-                        }
-                    }
-                }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(190.dp)
-                        .clip(AetherShapes.medium)
-                        .clickable { viewModel.setWallpaper("solid") },
-                    shape = AetherShapes.medium,
-                    color = AetherColors.DarkBackground,
-                    border = BorderStroke(
-                        AetherSize.Hairline,
-                        if (state.prefs.wallpaperId == "solid") AetherThemeTokens.colors.accent
-                        else AetherThemeTokens.colors.divider,
-                    ),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Solid #0D0F12",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = AetherColors.DarkOnSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            AetherCard {
-                Column(modifier = Modifier.padding(AetherSpacing.Md)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Readability scrim",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "${(state.prefs.scrimAlpha * 100).toInt()}%",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = AetherThemeTokens.colors.accent,
-                        )
-                    }
-                    Slider(
-                        value = state.prefs.scrimAlpha,
-                        onValueChange = viewModel::setScrimAlpha,
-                        valueRange = 0f..0.95f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = AetherThemeTokens.colors.accent,
-                            activeTrackColor = AetherThemeTokens.colors.accent,
-                            inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        ),
-                    )
-                    Text(
-                        text = "Ensures clock and app labels stay legible over any photo.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }

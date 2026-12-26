@@ -88,4 +88,26 @@ class BackupCodecTest {
         assertEquals(1, decoded.backup.schemaVersion)
         assertEquals(ThemePolarity.LIGHT, decoded.backup.preferences.themePolarity)
     }
+
+    @Test
+    fun sanitizesOutOfRangeWallpaperFramingAndDefaultsEffects() {
+        val raw = """
+            {
+              "schemaVersion": 1,
+              "appVersion": "0.1.1",
+              "exportedAtIso": "2026-12-26T00:00:00Z",
+              "preferences": {
+                "wallpaperZoom": 9.5,
+                "wallpaperOffsetX": -4.0,
+                "wallpaperOffsetY": 3.2
+              }
+            }
+        """.trimIndent()
+        val decoded = BackupCodec.decode(raw) as BackupCodec.DecodeResult.Success
+        assertEquals(3.0f, decoded.backup.preferences.wallpaperZoom)
+        assertEquals(-1.0f, decoded.backup.preferences.wallpaperOffsetX)
+        assertEquals(1.0f, decoded.backup.preferences.wallpaperOffsetY)
+        assertEquals(false, decoded.backup.preferences.starParticlesEnabled)
+        assertEquals(true, decoded.backup.preferences.clockAnimationsEnabled)
+    }
 }

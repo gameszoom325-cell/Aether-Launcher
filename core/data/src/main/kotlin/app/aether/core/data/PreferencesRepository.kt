@@ -6,6 +6,8 @@ import app.aether.core.model.IconPackMode
 import app.aether.core.model.LauncherPreferences
 import app.aether.core.model.SurfaceTheme
 import app.aether.core.model.ThemePolarity
+import app.aether.core.model.WallpaperScaleMode
+import app.aether.core.model.WallpaperScrimTone
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +33,46 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setWallpaper(wallpaperId: String) = dataSource.setWallpaper(wallpaperId)
 
+    suspend fun setCustomWallpaper(path: String?, version: Long) =
+        dataSource.setCustomWallpaper(path, version)
+
+    suspend fun setWallpaperScaleMode(mode: WallpaperScaleMode) =
+        dataSource.setWallpaperScaleMode(mode)
+
+    suspend fun setWallpaperTransform(zoom: Float, offsetX: Float, offsetY: Float) =
+        dataSource.setWallpaperTransform(zoom, offsetX, offsetY)
+
+    suspend fun setWallpaperZoom(zoom: Float) = dataSource.setWallpaperZoom(zoom)
+
+    suspend fun setWallpaperOffset(offsetX: Float, offsetY: Float) =
+        dataSource.setWallpaperOffset(offsetX, offsetY)
+
+    suspend fun resetWallpaperFraming() = dataSource.resetWallpaperFraming()
+
     suspend fun setScrimAlpha(alpha: Float) = dataSource.setScrimAlpha(alpha)
+
+    suspend fun setScrimTone(tone: WallpaperScrimTone) = dataSource.setScrimTone(tone)
+
+    suspend fun setGradientVignetteEnabled(enabled: Boolean) =
+        dataSource.setGradientVignetteEnabled(enabled)
+
+    suspend fun setTextShadowEnabled(enabled: Boolean) = dataSource.setTextShadowEnabled(enabled)
+
+    suspend fun setStarParticlesEnabled(enabled: Boolean) =
+        dataSource.setStarParticlesEnabled(enabled)
+
+    suspend fun setTwinkleEnabled(enabled: Boolean) = dataSource.setTwinkleEnabled(enabled)
+
+    suspend fun setGlowEffectsEnabled(enabled: Boolean) = dataSource.setGlowEffectsEnabled(enabled)
+
+    suspend fun setClockAnimationsEnabled(enabled: Boolean) =
+        dataSource.setClockAnimationsEnabled(enabled)
+
+    suspend fun setListAnimationsEnabled(enabled: Boolean) =
+        dataSource.setListAnimationsEnabled(enabled)
+
+    suspend fun setAmbientBackgroundEffectsEnabled(enabled: Boolean) =
+        dataSource.setAmbientBackgroundEffectsEnabled(enabled)
 
     suspend fun setOneHandedMode(enabled: Boolean) = dataSource.setOneHandedMode(enabled)
 

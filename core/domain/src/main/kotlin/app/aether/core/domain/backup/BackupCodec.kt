@@ -55,6 +55,9 @@ object BackupCodec {
         val sanitized = parsed.copy(
             preferences = parsed.preferences.copy(
                 scrimAlpha = parsed.preferences.scrimAlpha.coerceIn(0f, 1f),
+                wallpaperZoom = parsed.preferences.wallpaperZoom.coerceIn(1.0f, 3.0f),
+                wallpaperOffsetX = parsed.preferences.wallpaperOffsetX.coerceIn(-1f, 1f),
+                wallpaperOffsetY = parsed.preferences.wallpaperOffsetY.coerceIn(-1f, 1f),
             ),
             appCustomizations = parsed.appCustomizations.filter { it.key.isNotBlank() },
             folders = parsed.folders.mapNotNull { folder ->
