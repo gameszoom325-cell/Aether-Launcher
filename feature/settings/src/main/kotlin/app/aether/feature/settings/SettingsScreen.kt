@@ -49,7 +49,7 @@ import app.aether.core.model.WallpaperPresets
 import app.aether.core.system.notifications.NotificationBadgeStore
 
 private enum class SettingsPage {
-    HUB, HOME_DRAWER, THEME, WALLPAPERS, FONTS, ICONS, EFFECTS, GESTURES, BACKUP, ABOUT, DIAGNOSTICS
+    HUB, HOME_DRAWER, APP_MANAGEMENT, THEME, WALLPAPERS, FONTS, ICONS, EFFECTS, GESTURES, BACKUP, ABOUT, DIAGNOSTICS
 }
 
 /**
@@ -60,8 +60,8 @@ private enum class SettingsPage {
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenWidgets: () -> Unit = {},
-    appVersion: String = "0.2.0",
-    appVersionCode: Int = 3,
+    appVersion: String = "1.0.0",
+    appVersionCode: Int = 4,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -105,6 +105,7 @@ fun SettingsScreen(
         ) { activePage ->
             when (activePage) {
                 SettingsPage.HOME_DRAWER -> HomeDrawerSettingsPane(state, viewModel, onBack = { page = SettingsPage.HUB })
+                SettingsPage.APP_MANAGEMENT -> AppManagementPane(state, viewModel, onBack = { page = SettingsPage.HUB })
                 SettingsPage.THEME -> ThemePickerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
                 SettingsPage.WALLPAPERS -> WallpaperCustomizerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
                 SettingsPage.FONTS -> FontPickerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
@@ -125,9 +126,9 @@ fun SettingsScreen(
                     val notifGranted = remember { NotificationBadgeStore.isAccessGranted(context) }
                     val q = searchQuery.trim().lowercase()
 
-                    val appearanceKeywords = "home drawer clock stacked minimal inline grid list columns sort folders spacing labels theme color accent palette aurora cyan violet lavender wallpaper wallpapers gallery blur dim opacity recent library jpg png webp crop font fonts typography weight ttf otf google fontshare icons shape label effects stars twinkle glow"
-                    val homeKeywords = "home widgets focus timer calendar favorites icons animation reduce search ranking"
-                    val interactionKeywords = "gestures swipe double tap notification dots"
+                    val appearanceKeywords = "home drawer clock stacked minimal inline grid list columns sort folders spacing labels theme color accent palette aurora cyan violet lavender wallpaper wallpapers gallery blur dim opacity recent library jpg png webp crop font fonts typography weight ttf otf google fontshare icons pack override shape label effects stars twinkle glow"
+                    val homeKeywords = "home widgets focus timer calendar favorites hidden restore rename labels icons animation reduce search ranking"
+                    val interactionKeywords = "gestures swipe double tap long press two finger quick settings notification dots"
                     val systemKeywords = "backup restore export import about licenses version"
 
                     val wallpaperLabel = when (state.prefs.wallpaperId) {
@@ -149,6 +150,7 @@ fun SettingsScreen(
                         state.prefs.listAnimationsEnabled,
                         state.prefs.ambientBackgroundEffectsEnabled,
                     ).count { it }
+                    val hiddenCount = remember(state.allApps) { state.allApps.count { it.isHidden } }
 
                     Column(modifier = Modifier.fillMaxSize()) {
                         AetherTopBar(
@@ -198,8 +200,8 @@ fun SettingsScreen(
                                 )
                                 AetherHairlineDivider()
                                 AetherSettingsRow(
-                                    title = "Icons",
-                                    subtitle = "${state.prefs.iconMaskShape.name.lowercase().replaceFirstChar { it.uppercase() }} · ${(state.prefs.iconLabelScale * 100).toInt()}% labels",
+                                    title = "Icons & Packs",
+                                    subtitle = "${state.prefs.iconMaskShape.name.lowercase().replaceFirstChar { it.uppercase() }} · ${state.installedIconPacks.size} packs · ${state.prefs.iconOverrides.size} overrides",
                                     leadingIconRes = DsR.drawable.ic_aether_apps,
                                     leadingTint = AetherThemeTokens.colors.violet,
                                     onClick = { page = SettingsPage.ICONS },
@@ -207,7 +209,7 @@ fun SettingsScreen(
                                 AetherHairlineDivider()
                                 AetherSettingsRow(
                                     title = "Theme & Colors",
-                                    subtitle = "${state.prefs.accentPalette.displayName} · ${state.prefs.themePolarity.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                                    subtitle = "${if (state.prefs.useWallpaperAccent) "Wallpaper Match" else state.prefs.accentPalette.displayName} · ${state.prefs.themePolarity.name.lowercase().replaceFirstChar { it.uppercase() }}",
                                     leadingIconRes = DsR.drawable.ic_aether_settings,
                                     leadingTint = AetherThemeTokens.colors.accent,
                                     onClick = { page = SettingsPage.THEME },
@@ -225,6 +227,14 @@ fun SettingsScreen(
 
                             if (q.isEmpty() || homeKeywords.contains(q)) {
                                 AetherSectionHeader(title = "Experience")
+                                AetherSettingsRow(
+                                    title = "App Management",
+                                    subtitle = "$hiddenCount hidden · manage labels, favorites & restore",
+                                    leadingIconRes = DsR.drawable.ic_aether_eye_off,
+                                    leadingTint = AetherThemeTokens.colors.lavender,
+                                    onClick = { page = SettingsPage.APP_MANAGEMENT },
+                                )
+                                AetherHairlineDivider()
                                 AetherSettingsRow(
                                     title = "Widgets Hub",
                                     subtitle = "Device pulse, focus timer & mini calendar",

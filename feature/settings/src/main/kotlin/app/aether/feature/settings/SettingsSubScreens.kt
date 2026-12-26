@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -280,6 +281,12 @@ internal fun GestureSettingsPane(
             AetherColors.Indigo,
         )
     }
+    val allTriggers = GestureTrigger.entries
+    val bindingMap = remember(state.gestures) { state.gestures.associateBy { it.trigger } }
+    val appLabelMap = remember(state.allApps) { state.allApps.associate { it.key to it.displayLabel } }
+    var editingTrigger by remember { mutableStateOf<GestureTrigger?>(null) }
+    var pickingAppForTrigger by remember { mutableStateOf<GestureTrigger?>(null) }
+
     Column(modifier = Modifier.fillMaxSize()) {
         AetherTopBar(
             title = "Gestures",
@@ -302,14 +309,35 @@ internal fun GestureSettingsPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            AetherSectionHeader(title = "Home Screen Gestures", trailingMono = "${state.gestures.size} active")
-            state.gestures.forEachIndexed { idx, binding ->
+            AetherSectionHeader(title = "Home Screen Gestures", trailingMono = "${allTriggers.size} triggers")
+            Text(
+                text = "Tap any gesture to choose its exact action. Top and bottom 32 dp edges remain reserved for Android system navigation.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+            )
+            allTriggers.forEachIndexed { idx, trigger ->
+                val binding = bindingMap[trigger]
+                val action = binding?.actionType ?: when (trigger) {
+                    GestureTrigger.SWIPE_UP -> GestureActionType.OPEN_APP_DRAWER
+                    GestureTrigger.SWIPE_DOWN -> GestureActionType.EXPAND_NOTIFICATIONS
+                    GestureTrigger.DOUBLE_TAP -> GestureActionType.OPEN_SEARCH
+                    GestureTrigger.SWIPE_RIGHT -> GestureActionType.OPEN_SEARCH
+                    GestureTrigger.PINCH_IN -> GestureActionType.OPEN_WIDGETS
+                    GestureTrigger.LONG_PRESS -> GestureActionType.OPEN_SETTINGS
+                    GestureTrigger.TWO_FINGER_TAP -> GestureActionType.OPEN_WIDGETS
+                }
+                val subtitle = if (action == GestureActionType.LAUNCH_APP && binding?.actionTarget != null) {
+                    "Launch: ${appLabelMap[binding.actionTarget] ?: "App"}"
+                } else {
+                    action.prettyLabel()
+                }
                 AetherSettingsRow(
-                    title = binding.trigger.prettyLabel(),
-                    subtitle = binding.actionType.prettyLabel(),
+                    title = trigger.prettyLabel(),
+                    subtitle = subtitle,
                     leadingIconRes = DsR.drawable.ic_aether_edit,
                     leadingTint = tints[idx % tints.size],
-                    onClick = { viewModel.cycleGestureAction(binding.trigger, binding.actionType) },
+                    onClick = { editingTrigger = trigger },
                 )
                 AetherHairlineDivider()
             }
@@ -327,6 +355,87 @@ internal fun GestureSettingsPane(
                 },
             )
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    editingTrigger?.let { trigger ->
+        Dialog(onDismissRequest = { editingTrigger = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(20.dp),
+            ) {
+                Text(
+                    text = trigger.prettyLabel(),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    GestureActionType.entries.forEach { action ->
+                        Text(
+                            text = action.prettyLabel(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (bindingMap[trigger]?.actionType == action) AetherThemeTokens.colors.accent
+                            else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (action == GestureActionType.LAUNCH_APP) {
+                                        pickingAppForTrigger = trigger
+                                        editingTrigger = null
+                                    } else {
+                                        viewModel.setGestureBinding(trigger, action, null)
+                                        editingTrigger = null
+                                    }
+                                }
+                                .padding(vertical = 12.dp, horizontal = 4.dp),
+                        )
+                        AetherHairlineDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    pickingAppForTrigger?.let { trigger ->
+        Dialog(onDismissRequest = { pickingAppForTrigger = null }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(20.dp),
+            ) {
+                Text(
+                    text = "Launch app for ${trigger.prettyLabel()}",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                ) {
+                    items(state.allApps.size) { idx ->
+                        val app = state.allApps[idx]
+                        Text(
+                            text = app.displayLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.setGestureBinding(trigger, GestureActionType.LAUNCH_APP, app.key)
+                                    pickingAppForTrigger = null
+                                }
+                                .padding(vertical = 11.dp, horizontal = 4.dp),
+                        )
+                        AetherHairlineDivider()
+                    }
+                }
+            }
         }
     }
 }
@@ -373,7 +482,7 @@ internal fun BackupRestorePane(
                     }.getOrNull()
                 }
                 if (bytes != null) {
-                    viewModel.importBackupBytes(bytes)
+                    viewModel.previewBackupBytes(bytes)
                 } else {
                     viewModel.setBackupMessage("Could not read selected backup file.")
                 }
@@ -392,7 +501,7 @@ internal fun BackupRestorePane(
             AetherSectionHeader(title = "Local Snapshot")
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Export or restore favorites, folders, gestures, themes, fonts, and preferences as a local JSON file. Never includes app binaries or icons.",
+                text = "Export or restore favorites, folders, gestures, icon packs & overrides, custom labels, themes, fonts, and wallpaper preferences as a validated JSON file. Existing settings are never overwritten without confirmation.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -432,22 +541,22 @@ internal fun BackupRestorePane(
             Spacer(modifier = Modifier.height(14.dp))
             AetherSectionHeader(title = "What Is Included")
             AetherSettingsRow(
-                title = "Favorites & folders",
-                subtitle = "Pinned apps, custom order, and folder groups.",
+                title = "Favorites, labels & folders",
+                subtitle = "Pinned apps, custom labels, order, and folder groups.",
                 leadingIconRes = DsR.drawable.ic_aether_folder,
                 leadingTint = AetherColors.Violet,
             )
             AetherHairlineDivider()
             AetherSettingsRow(
-                title = "Appearance & typography",
-                subtitle = "Polarity, Aurora accent, wallpaper framing, and font choice.",
+                title = "Appearance, icons & typography",
+                subtitle = "Polarity, accent, icon packs/overrides, wallpaper settings, and font choice.",
                 leadingIconRes = DsR.drawable.ic_aether_edit,
                 leadingTint = AetherColors.Lavender,
             )
             AetherHairlineDivider()
             AetherSettingsRow(
                 title = "Gestures & behavior",
-                subtitle = "Swipe actions, haptics, dots, and animation settings.",
+                subtitle = "All gesture actions, target apps, haptics, dots, and animations.",
                 leadingIconRes = DsR.drawable.ic_aether_settings,
                 leadingTint = AetherColors.CyberCyan,
             )
@@ -459,6 +568,18 @@ internal fun BackupRestorePane(
                 onClick = { showResetConfirm = true },
             )
         }
+    }
+
+    // Safe confirmation dialog before overwriting existing settings!
+    state.pendingBackupRestore?.let { pending ->
+        AetherDialog(
+            title = "Restore backup?",
+            body = "Schema v${pending.schemaVersion} exported on ${pending.exportedAtIso.take(10)}.\n\nIncludes ${pending.appCustomizations.size} app customizations, ${pending.folders.size} folders, ${pending.gestures.size} gesture bindings, ${pending.preferences.iconOverrides.size} icon overrides, and font \"${pending.preferences.fontFamily.displayName}\".\n\nRestore will replace your current settings.",
+            confirmText = "Restore",
+            dismissText = "Cancel",
+            onConfirm = viewModel::confirmBackupRestore,
+            onDismiss = viewModel::dismissPendingBackup,
+        )
     }
 
     if (showResetConfirm) {
@@ -747,14 +868,18 @@ private fun GestureTrigger.prettyLabel(): String = when (this) {
     GestureTrigger.DOUBLE_TAP -> "Double tap"
     GestureTrigger.SWIPE_RIGHT -> "Swipe right"
     GestureTrigger.PINCH_IN -> "Pinch in"
+    GestureTrigger.LONG_PRESS -> "Long press (empty space)"
+    GestureTrigger.TWO_FINGER_TAP -> "Two-finger tap"
 }
 
 private fun GestureActionType.prettyLabel(): String = when (this) {
     GestureActionType.NONE -> "Disabled"
     GestureActionType.OPEN_APP_DRAWER -> "Open App Drawer"
-    GestureActionType.EXPAND_NOTIFICATIONS -> "Expand notification shade"
-    GestureActionType.LOCK_SCREEN -> "Lock screen (optional v1.x)"
+    GestureActionType.EXPAND_NOTIFICATIONS -> "Open notifications"
+    GestureActionType.OPEN_QUICK_SETTINGS -> "Open Quick Settings"
+    GestureActionType.LOCK_SCREEN -> "Lock / Settings"
     GestureActionType.OPEN_SEARCH -> "Instant Global Search"
-    GestureActionType.OPEN_WIDGETS -> "Open Widgets stack"
-    GestureActionType.LAUNCH_APP -> "Launch app"
+    GestureActionType.OPEN_WIDGETS -> "Open Widgets Hub"
+    GestureActionType.OPEN_SETTINGS -> "Open Launcher Settings"
+    GestureActionType.LAUNCH_APP -> "Launch selected app…"
 }

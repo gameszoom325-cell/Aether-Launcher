@@ -182,4 +182,43 @@ class BackupCodecTest {
         assertEquals(8, clamped.recentWallpaperIds.size)
         assertEquals("a", clamped.recentWallpaperIds.first())
     }
+
+    @Test
+    fun roundTripsAndSanitizesPhase7Preferences() {
+        val original = AetherBackup(
+            schemaVersion = 1,
+            appVersion = "0.2.0",
+            exportedAtIso = "2026-12-26T08:30:00Z",
+            preferences = LauncherPreferences(
+                iconPackPackage = "com.example.iconpack",
+                iconOverrides = mapOf("com.app/.Main#0" to "com.example.iconpack:ic_custom"),
+                homeClockScale = 1.25f,
+                homeDateFormat = app.aether.core.model.HomeDateFormat.FULL,
+                homeWidgetPosition = app.aether.core.model.HomeWidgetPosition.ABOVE_APPS,
+                folderIconPreviewMode = app.aether.core.model.FolderIconPreviewMode.STACK,
+            ),
+        )
+        val decoded = (BackupCodec.decode(BackupCodec.encode(original)) as BackupCodec.DecodeResult.Success).backup.preferences
+        assertEquals("com.example.iconpack", decoded.iconPackPackage)
+        assertEquals(mapOf("com.app/.Main#0" to "com.example.iconpack:ic_custom"), decoded.iconOverrides)
+        assertEquals(1.25f, decoded.homeClockScale)
+        assertEquals(app.aether.core.model.HomeDateFormat.FULL, decoded.homeDateFormat)
+        assertEquals(app.aether.core.model.HomeWidgetPosition.ABOVE_APPS, decoded.homeWidgetPosition)
+        assertEquals(app.aether.core.model.FolderIconPreviewMode.STACK, decoded.folderIconPreviewMode)
+
+        val bad = """
+            {
+              "schemaVersion": 1,
+              "appVersion": "0.2.0",
+              "exportedAtIso": "2026-12-26T08:30:00Z",
+              "preferences": {
+                "homeClockScale": 9.0,
+                "iconOverrides": {"": "bad", "ok": "  ", "good": "pkg:ic_ok"}
+              }
+            }
+        """.trimIndent()
+        val sanitized = (BackupCodec.decode(bad) as BackupCodec.DecodeResult.Success).backup.preferences
+        assertEquals(1.40f, sanitized.homeClockScale)
+        assertEquals(mapOf("good" to "pkg:ic_ok"), sanitized.iconOverrides)
+    }
 }

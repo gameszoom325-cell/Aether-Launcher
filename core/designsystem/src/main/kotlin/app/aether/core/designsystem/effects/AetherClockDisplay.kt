@@ -56,7 +56,10 @@ fun AetherClockDisplay(
     modifier: Modifier = Modifier,
     accentColor: Color = AetherThemeTokens.colors.cyan,
     styleOption: ClockStyleOption = ClockStyleOption.INLINE,
+    clockScale: Float = 1.0f,
+    showDate: Boolean = true,
 ) {
+    val safeScale = clockScale.coerceIn(0.75f, 1.40f)
     val shadow = remember(textShadowEnabled, isDarkBackdrop) {
         if (textShadowEnabled) {
             Shadow(
@@ -86,19 +89,23 @@ fun AetherClockDisplay(
 
     val baseHero = AetherThemeTokens.extraTypography.clockDisplayHero
     val baseDate = AetherThemeTokens.extraTypography.editorialDate
-    val heroStyle = remember(baseHero, shadow, styleOption) {
+    val heroStyle = remember(baseHero, shadow, styleOption, safeScale) {
         when (styleOption) {
-            ClockStyleOption.INLINE -> baseHero.copy(shadow = shadow)
+            ClockStyleOption.INLINE -> baseHero.copy(
+                fontSize = (baseHero.fontSize.value * safeScale).sp,
+                lineHeight = (baseHero.lineHeight.value * safeScale).sp,
+                shadow = shadow,
+            )
             ClockStyleOption.STACKED -> baseHero.copy(
-                fontSize = 72.sp,
-                lineHeight = 68.sp,
-                letterSpacing = (-2.5).sp,
+                fontSize = (72f * safeScale).sp,
+                lineHeight = (68f * safeScale).sp,
+                letterSpacing = (-2.5f * safeScale).sp,
                 shadow = shadow,
             )
             ClockStyleOption.MINIMAL -> baseHero.copy(
-                fontSize = 44.sp,
-                lineHeight = 46.sp,
-                letterSpacing = (-1.2).sp,
+                fontSize = (44f * safeScale).sp,
+                lineHeight = (46f * safeScale).sp,
+                letterSpacing = (-1.2f * safeScale).sp,
                 shadow = shadow,
             )
         }
@@ -151,12 +158,14 @@ fun AetherClockDisplay(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(if (styleOption == ClockStyleOption.MINIMAL) 4.dp else 6.dp))
-        Text(
-            text = upperDateText,
-            style = dateStyle,
-            color = secondaryColor,
-        )
+        if (showDate && upperDateText.isNotBlank()) {
+            Spacer(modifier = Modifier.height(if (styleOption == ClockStyleOption.MINIMAL) 4.dp else 6.dp))
+            Text(
+                text = upperDateText,
+                style = dateStyle,
+                color = secondaryColor,
+            )
+        }
     }
 }
 

@@ -40,7 +40,7 @@ private fun ShowcaseContent() {
             .padding(AetherSpacing.PageMargin),
         verticalArrangement = Arrangement.spacedBy(AetherSpacing.SmMd),
     ) {
-        AetherTopBar(title = "Settings", onBack = {}, trailingMono = "v0.1.1")
+        AetherTopBar(title = "Settings", onBack = {}, trailingMono = "v1.0.0")
         AetherSearchPill(placeholder = "Search apps or swipe up", onClick = {})
         Row(horizontalArrangement = Arrangement.spacedBy(AetherSpacing.Sm)) {
             AetherChip(label = "84%", mono = true, selected = true)

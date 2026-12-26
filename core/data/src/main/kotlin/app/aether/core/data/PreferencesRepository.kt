@@ -36,6 +36,12 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setIconLabelScale(scale: Float) = dataSource.setIconLabelScale(scale)
 
+    suspend fun setIconPackPackage(packageName: String?) = dataSource.setIconPackPackage(packageName)
+
+    suspend fun setIconOverride(appKey: String, drawableKey: String?) = dataSource.setIconOverride(appKey, drawableKey)
+
+    suspend fun clearAllIconOverrides() = dataSource.clearAllIconOverrides()
+
     suspend fun setFontFamily(fontFamily: AppFontFamily) = dataSource.setFontFamily(fontFamily)
 
     suspend fun setFontApplyScope(scope: FontApplyScope) = dataSource.setFontApplyScope(scope)
@@ -159,6 +165,14 @@ class PreferencesRepository @Inject constructor(
     suspend fun setHomeClockStyle(style: app.aether.core.model.HomeClockStyle) =
         dataSource.setHomeClockStyle(style)
 
+    suspend fun setHomeClockScale(scale: Float) = dataSource.setHomeClockScale(scale)
+
+    suspend fun setHomeDateFormat(format: app.aether.core.model.HomeDateFormat) =
+        dataSource.setHomeDateFormat(format)
+
+    suspend fun setHomeWidgetPosition(position: app.aether.core.model.HomeWidgetPosition) =
+        dataSource.setHomeWidgetPosition(position)
+
     suspend fun setHomeLayoutMode(mode: app.aether.core.model.HomeLayoutMode) =
         dataSource.setHomeLayoutMode(mode)
 
@@ -188,6 +202,9 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setFolderStyle(style: app.aether.core.model.FolderStyle) =
         dataSource.setFolderStyle(style)
+
+    suspend fun setFolderIconPreviewMode(mode: app.aether.core.model.FolderIconPreviewMode) =
+        dataSource.setFolderIconPreviewMode(mode)
 
     suspend fun recordSearchQuery(query: String) = dataSource.recordSearchQuery(query)
 

@@ -79,6 +79,7 @@ fun FolderBottomSheetOverlay(
     onDeleteFolder: () -> Unit,
     onAddApp: (String) -> Unit,
     onRemoveApp: (String) -> Unit,
+    onReorderApps: (List<String>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val appByKey = remember(allApps) { allApps.associateBy { it.key } }
@@ -88,6 +89,7 @@ fun FolderBottomSheetOverlay(
 
     var showRename by remember { mutableStateOf(false) }
     var showAddPicker by remember { mutableStateOf(false) }
+    var reorderMode by remember { mutableStateOf(false) }
     var dragOffsetY by remember { mutableFloatStateOf(0f) }
 
     Box(
@@ -104,23 +106,45 @@ fun FolderBottomSheetOverlay(
             subtitleMono = "${folderApps.size} ${if (folderApps.size == 1) "app" else "apps"}",
             onClose = onDismiss,
             headerActions = {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(AetherThemeTokens.colors.accent.copy(alpha = 0.14f))
-                        .clickable(role = Role.Button) { showRename = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(DsR.drawable.ic_aether_edit),
-                        contentDescription = "Rename folder",
-                        tint = AetherThemeTokens.colors.accent,
-                        modifier = Modifier.size(16.dp),
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (folderApps.size > 1) {
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    if (reorderMode) AetherThemeTokens.colors.accent
+                                    else AetherThemeTokens.colors.cyan.copy(alpha = 0.14f),
+                                )
+                                .clickable(role = Role.Button) { reorderMode = !reorderMode }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (reorderMode) "Done" else "Reorder",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (reorderMode) MaterialTheme.colorScheme.onPrimary
+                                else AetherThemeTokens.colors.cyan,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(AetherThemeTokens.colors.accent.copy(alpha = 0.14f))
+                            .clickable(role = Role.Button) { showRename = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(DsR.drawable.ic_aether_edit),
+                            contentDescription = "Rename folder",
+                            tint = AetherThemeTokens.colors.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
                 }
             },
-            footerHint = "Swipe down to close",
+            footerHint = if (reorderMode) "Tap arrows to rearrange · Swipe down to close" else "Long-press app to remove · Swipe down to close",
             modifier = Modifier
                 .graphicsLayer { translationY = dragOffsetY.coerceAtLeast(0f) }
                 .clickable(enabled = false) {}
@@ -142,6 +166,74 @@ fun FolderBottomSheetOverlay(
                     message = "Add apps to keep your home screen calm.",
                     iconRes = DsR.drawable.ic_aether_folder,
                 )
+            } else if (reorderMode) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 260.dp),
+                ) {
+                    items(
+                        items = folderApps,
+                        key = { it.key },
+                    ) { app ->
+                        val idx = folderApps.indexOfFirst { it.key == app.key }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = app.displayLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "↑",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (idx > 0) AetherThemeTokens.colors.cyan
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = idx > 0) {
+                                        val mutable = folderApps.map { it.key }.toMutableList()
+                                        val moved = mutable.removeAt(idx)
+                                        mutable.add(idx - 1, moved)
+                                        onReorderApps(mutable)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                text = "↓",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (idx < folderApps.lastIndex) AetherThemeTokens.colors.cyan
+                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(enabled = idx < folderApps.lastIndex) {
+                                        val mutable = folderApps.map { it.key }.toMutableList()
+                                        val moved = mutable.removeAt(idx)
+                                        mutable.add(idx + 1, moved)
+                                        onReorderApps(mutable)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                text = "✕",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onRemoveApp(app.key) }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                        AetherHairlineDivider()
+                    }
+                }
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),

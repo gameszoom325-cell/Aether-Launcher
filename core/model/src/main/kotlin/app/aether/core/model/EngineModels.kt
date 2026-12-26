@@ -56,9 +56,10 @@ data class IconCacheKey(
     val sizePx: Int,
     val versionCode: Long,
     val externalPackPackage: String? = null,
+    val overrideDrawableKey: String? = null,
 ) {
     val memoryKey: String
-        get() = "$appKey|${packMode.name}|${maskShape.name}|$sizePx|$versionCode|${externalPackPackage.orEmpty()}"
+        get() = "$appKey|${packMode.name}|${maskShape.name}|$sizePx|$versionCode|${externalPackPackage.orEmpty()}|${overrideDrawableKey.orEmpty()}"
 }
 
 /**

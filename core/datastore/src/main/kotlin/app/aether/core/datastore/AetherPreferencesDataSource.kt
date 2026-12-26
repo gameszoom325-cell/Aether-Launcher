@@ -15,10 +15,13 @@ import app.aether.core.model.AppFontFamily
 import app.aether.core.model.AppFontWeight
 import app.aether.core.model.DrawerLayoutMode
 import app.aether.core.model.DrawerSortMode
+import app.aether.core.model.FolderIconPreviewMode
 import app.aether.core.model.FolderStyle
 import app.aether.core.model.FontApplyScope
 import app.aether.core.model.HomeClockStyle
+import app.aether.core.model.HomeDateFormat
 import app.aether.core.model.HomeLayoutMode
+import app.aether.core.model.HomeWidgetPosition
 import app.aether.core.model.IconMaskShape
 import app.aether.core.model.IconPackMode
 import app.aether.core.model.LauncherPreferences
@@ -33,6 +36,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -49,6 +54,8 @@ class AetherPreferencesDataSource @Inject constructor(
         val ICON_PACK_MODE = stringPreferencesKey("icon_pack_mode")
         val ICON_MASK_SHAPE = stringPreferencesKey("icon_mask_shape")
         val ICON_LABEL_SCALE = floatPreferencesKey("icon_label_scale")
+        val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
+        val ICON_OVERRIDES_JSON = stringPreferencesKey("icon_overrides_json")
         val FONT_FAMILY = stringPreferencesKey("font_family")
         val FONT_APPLY_SCOPE = stringPreferencesKey("font_apply_scope")
         val FONT_WEIGHT = stringPreferencesKey("font_weight")
@@ -97,8 +104,11 @@ class AetherPreferencesDataSource @Inject constructor(
         val CLOCK_ANIMATIONS = booleanPreferencesKey("clock_animations")
         val LIST_ANIMATIONS = booleanPreferencesKey("list_animations")
         val AMBIENT_BG_EFFECTS = booleanPreferencesKey("ambient_bg_effects")
-        // Home & Drawer customization (Phase 3)
+        // Home & Drawer customization (Phase 3 & Phase 7)
         val HOME_CLOCK_STYLE = stringPreferencesKey("home_clock_style")
+        val HOME_CLOCK_SCALE = floatPreferencesKey("home_clock_scale")
+        val HOME_DATE_FORMAT = stringPreferencesKey("home_date_format")
+        val HOME_WIDGET_POSITION = stringPreferencesKey("home_widget_position")
         val HOME_LAYOUT_MODE = stringPreferencesKey("home_layout_mode")
         val HOME_GRID_COLUMNS = intPreferencesKey("home_grid_columns")
         val HOME_ICON_SIZE_DP = intPreferencesKey("home_icon_size_dp")
@@ -112,6 +122,7 @@ class AetherPreferencesDataSource @Inject constructor(
         val DRAWER_SHOW_RECENT = booleanPreferencesKey("drawer_show_recent")
         val DRAWER_SHOW_FAVORITES = booleanPreferencesKey("drawer_show_favorites")
         val FOLDER_STYLE = stringPreferencesKey("folder_style")
+        val FOLDER_ICON_PREVIEW_MODE = stringPreferencesKey("folder_icon_preview_mode")
         val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
         // Behavior
         val ONE_HANDED_MODE = booleanPreferencesKey("one_handed_mode")
@@ -132,6 +143,10 @@ class AetherPreferencesDataSource @Inject constructor(
             iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.SYSTEM_ADAPTIVE),
             iconMaskShape = prefs[Keys.ICON_MASK_SHAPE].toEnumOrDefault(IconMaskShape.SQUIRCLE),
             iconLabelScale = (prefs[Keys.ICON_LABEL_SCALE] ?: 1.0f).coerceIn(0.85f, 1.25f),
+            iconPackPackage = prefs[Keys.ICON_PACK_PACKAGE]?.takeIf { it.isNotBlank() },
+            iconOverrides = prefs[Keys.ICON_OVERRIDES_JSON]?.let { raw ->
+                runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
+            }.orEmpty(),
             fontFamily = prefs[Keys.FONT_FAMILY].toEnumOrDefault(AppFontFamily.PLUS_JAKARTA_SANS),
             fontApplyScope = prefs[Keys.FONT_APPLY_SCOPE].toEnumOrDefault(FontApplyScope.ALL),
             fontWeight = prefs[Keys.FONT_WEIGHT].toEnumOrDefault(AppFontWeight.MEDIUM),
@@ -182,6 +197,9 @@ class AetherPreferencesDataSource @Inject constructor(
             listAnimationsEnabled = prefs[Keys.LIST_ANIMATIONS] ?: true,
             ambientBackgroundEffectsEnabled = prefs[Keys.AMBIENT_BG_EFFECTS] ?: true,
             homeClockStyle = prefs[Keys.HOME_CLOCK_STYLE].toEnumOrDefault(HomeClockStyle.INLINE),
+            homeClockScale = (prefs[Keys.HOME_CLOCK_SCALE] ?: 1.0f).coerceIn(0.75f, 1.40f),
+            homeDateFormat = prefs[Keys.HOME_DATE_FORMAT].toEnumOrDefault(HomeDateFormat.SHORT_UPPER),
+            homeWidgetPosition = prefs[Keys.HOME_WIDGET_POSITION].toEnumOrDefault(HomeWidgetPosition.HIDDEN),
             homeLayoutMode = prefs[Keys.HOME_LAYOUT_MODE].toEnumOrDefault(HomeLayoutMode.LIST),
             homeGridColumns = (prefs[Keys.HOME_GRID_COLUMNS] ?: 4).coerceIn(3, 5),
             homeIconSizeDp = (prefs[Keys.HOME_ICON_SIZE_DP] ?: 40).coerceIn(32, 56),
@@ -195,6 +213,7 @@ class AetherPreferencesDataSource @Inject constructor(
             drawerShowRecentSection = prefs[Keys.DRAWER_SHOW_RECENT] ?: true,
             drawerShowFavoritesSection = prefs[Keys.DRAWER_SHOW_FAVORITES] ?: true,
             folderStyle = prefs[Keys.FOLDER_STYLE].toEnumOrDefault(FolderStyle.SQUIRCLE),
+            folderIconPreviewMode = prefs[Keys.FOLDER_ICON_PREVIEW_MODE].toEnumOrDefault(FolderIconPreviewMode.GRID_2X2),
             recentSearchQueries = prefs[Keys.RECENT_SEARCH_QUERIES]
                 ?.split("\u001F")
                 ?.map { it.trim() }
@@ -239,6 +258,29 @@ class AetherPreferencesDataSource @Inject constructor(
 
     suspend fun setIconLabelScale(scale: Float) {
         context.aetherDataStore.edit { it[Keys.ICON_LABEL_SCALE] = scale.coerceIn(0.85f, 1.25f) }
+    }
+
+    suspend fun setIconPackPackage(packageName: String?) {
+        context.aetherDataStore.edit { dst ->
+            if (packageName.isNullOrBlank()) dst.remove(Keys.ICON_PACK_PACKAGE)
+            else dst[Keys.ICON_PACK_PACKAGE] = packageName
+        }
+    }
+
+    suspend fun setIconOverride(appKey: String, drawableKey: String?) {
+        context.aetherDataStore.edit { dst ->
+            val current = dst[Keys.ICON_OVERRIDES_JSON]?.let { raw ->
+                runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
+            }.orEmpty().toMutableMap()
+            if (drawableKey.isNullOrBlank()) current.remove(appKey)
+            else current[appKey] = drawableKey
+            if (current.isEmpty()) dst.remove(Keys.ICON_OVERRIDES_JSON)
+            else dst[Keys.ICON_OVERRIDES_JSON] = Json.encodeToString(current)
+        }
+    }
+
+    suspend fun clearAllIconOverrides() {
+        context.aetherDataStore.edit { it.remove(Keys.ICON_OVERRIDES_JSON) }
     }
 
     suspend fun setFontFamily(fontFamily: AppFontFamily) {
@@ -570,6 +612,18 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.HOME_CLOCK_STYLE] = style.name }
     }
 
+    suspend fun setHomeClockScale(scale: Float) {
+        context.aetherDataStore.edit { it[Keys.HOME_CLOCK_SCALE] = scale.coerceIn(0.75f, 1.40f) }
+    }
+
+    suspend fun setHomeDateFormat(format: HomeDateFormat) {
+        context.aetherDataStore.edit { it[Keys.HOME_DATE_FORMAT] = format.name }
+    }
+
+    suspend fun setHomeWidgetPosition(position: HomeWidgetPosition) {
+        context.aetherDataStore.edit { it[Keys.HOME_WIDGET_POSITION] = position.name }
+    }
+
     suspend fun setHomeLayoutMode(mode: HomeLayoutMode) {
         context.aetherDataStore.edit { it[Keys.HOME_LAYOUT_MODE] = mode.name }
     }
@@ -622,6 +676,10 @@ class AetherPreferencesDataSource @Inject constructor(
         context.aetherDataStore.edit { it[Keys.FOLDER_STYLE] = style.name }
     }
 
+    suspend fun setFolderIconPreviewMode(mode: FolderIconPreviewMode) {
+        context.aetherDataStore.edit { it[Keys.FOLDER_ICON_PREVIEW_MODE] = mode.name }
+    }
+
     suspend fun recordSearchQuery(query: String) {
         val clean = query.trim().take(48)
         if (clean.length < 2) return
@@ -648,6 +706,11 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.ICON_PACK_MODE] = prefs.iconPackMode.name
             dst[Keys.ICON_MASK_SHAPE] = prefs.iconMaskShape.name
             dst[Keys.ICON_LABEL_SCALE] = prefs.iconLabelScale.coerceIn(0.85f, 1.25f)
+            val iconPackPkg = prefs.iconPackPackage
+            if (iconPackPkg.isNullOrBlank()) dst.remove(Keys.ICON_PACK_PACKAGE)
+            else dst[Keys.ICON_PACK_PACKAGE] = iconPackPkg
+            if (prefs.iconOverrides.isEmpty()) dst.remove(Keys.ICON_OVERRIDES_JSON)
+            else dst[Keys.ICON_OVERRIDES_JSON] = Json.encodeToString(prefs.iconOverrides)
             dst[Keys.FONT_FAMILY] = prefs.fontFamily.name
             dst[Keys.FONT_APPLY_SCOPE] = prefs.fontApplyScope.name
             dst[Keys.FONT_WEIGHT] = prefs.fontWeight.name
@@ -715,6 +778,9 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.LIST_ANIMATIONS] = prefs.listAnimationsEnabled
             dst[Keys.AMBIENT_BG_EFFECTS] = prefs.ambientBackgroundEffectsEnabled
             dst[Keys.HOME_CLOCK_STYLE] = prefs.homeClockStyle.name
+            dst[Keys.HOME_CLOCK_SCALE] = prefs.homeClockScale.coerceIn(0.75f, 1.40f)
+            dst[Keys.HOME_DATE_FORMAT] = prefs.homeDateFormat.name
+            dst[Keys.HOME_WIDGET_POSITION] = prefs.homeWidgetPosition.name
             dst[Keys.HOME_LAYOUT_MODE] = prefs.homeLayoutMode.name
             dst[Keys.HOME_GRID_COLUMNS] = prefs.homeGridColumns.coerceIn(3, 5)
             dst[Keys.HOME_ICON_SIZE_DP] = prefs.homeIconSizeDp.coerceIn(32, 56)
@@ -728,6 +794,7 @@ class AetherPreferencesDataSource @Inject constructor(
             dst[Keys.DRAWER_SHOW_RECENT] = prefs.drawerShowRecentSection
             dst[Keys.DRAWER_SHOW_FAVORITES] = prefs.drawerShowFavoritesSection
             dst[Keys.FOLDER_STYLE] = prefs.folderStyle.name
+            dst[Keys.FOLDER_ICON_PREVIEW_MODE] = prefs.folderIconPreviewMode.name
             val queries = prefs.recentSearchQueries.map { it.trim() }.filter { it.isNotEmpty() }.take(8)
             if (queries.isEmpty()) dst.remove(Keys.RECENT_SEARCH_QUERIES)
             else dst[Keys.RECENT_SEARCH_QUERIES] = queries.joinToString("\u001F")

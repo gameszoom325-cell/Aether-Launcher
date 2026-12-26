@@ -68,11 +68,15 @@ object BackupCodec {
                 drawerWallpaperBlurDp = p.drawerWallpaperBlurDp.safeClamp(0f, 24f, 0f),
                 drawerWallpaperOpacity = p.drawerWallpaperOpacity.safeClamp(0.25f, 1.0f, 1.0f),
                 iconLabelScale = p.iconLabelScale.safeClamp(0.85f, 1.25f, 1.0f),
+                homeClockScale = p.homeClockScale.safeClamp(0.75f, 1.40f, 1.0f),
                 homeGridColumns = p.homeGridColumns.coerceIn(3, 5),
                 homeIconSizeDp = p.homeIconSizeDp.coerceIn(32, 56),
                 homeRowSpacingDp = p.homeRowSpacingDp.coerceIn(0, 12),
                 drawerGridColumns = p.drawerGridColumns.coerceIn(3, 5),
                 drawerIconSizeDp = p.drawerIconSizeDp.coerceIn(32, 56),
+                iconOverrides = p.iconOverrides.entries
+                    .filter { (k, v) -> k.isNotBlank() && v.isNotBlank() }
+                    .associate { (k, v) -> k.trim() to v.trim() },
                 recentWallpaperIds = p.recentWallpaperIds
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }

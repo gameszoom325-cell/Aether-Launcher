@@ -70,6 +70,9 @@ data class SettingsUiState(
     val prefs: LauncherPreferences = LauncherPreferences(),
     val gestures: ImmutableList<GestureBinding> = persistentListOf(),
     val indexedAppCount: Int = 0,
+    val allApps: ImmutableList<app.aether.core.model.AppEntry> = persistentListOf(),
+    val installedIconPacks: ImmutableList<app.aether.core.system.icons.InstalledIconPack> = persistentListOf(),
+    val pendingBackupRestore: app.aether.core.model.AetherBackup? = null,
     val backupMessage: String? = null,
     val wallpaperMessage: String? = null,
     val fontMessage: String? = null,
@@ -94,10 +97,13 @@ class SettingsViewModel @Inject constructor(
     private val customFontStorageManager: CustomFontStorageManager,
     private val fontLibraryManager: FontLibraryManager,
     private val iconEngine: AetherIconEngine,
+    private val iconPackManager: app.aether.core.system.icons.AndroidIconPackManager,
     private val performanceMonitor: PerformanceMonitor,
 ) : ViewModel() {
 
     private val backupMessageFlow = MutableStateFlow<String?>(null)
+    private val pendingBackupFlow = MutableStateFlow<app.aether.core.model.AetherBackup?>(null)
+    private val installedIconPacksFlow = MutableStateFlow<List<app.aether.core.system.icons.InstalledIconPack>>(emptyList())
     private val wallpaperMessageFlow = MutableStateFlow<String?>(null)
     private val fontMessageFlow = MutableStateFlow<String?>(null)
     private val wallpaperPreviewFlow = MutableStateFlow<WallpaperPreviewSession?>(null)
@@ -108,6 +114,7 @@ class SettingsViewModel @Inject constructor(
     init {
         viewModelScope.launch { fontLibraryManager.ensureLoaded() }
         viewModelScope.launch { wallpaperLibraryManager.ensureLoaded() }
+        refreshInstalledIconPacks()
     }
 
     private val fontStateFlow = combine(
@@ -115,6 +122,12 @@ class SettingsViewModel @Inject constructor(
         downloadingFontIdsFlow,
         downloadErrorsFlow,
     ) { records, progress, errors -> Triple(records, progress, errors) }
+
+    private val phase7StateFlow = combine(
+        appCatalogRepository.allApps,
+        installedIconPacksFlow,
+        pendingBackupFlow,
+    ) { apps, packs, pending -> Triple(apps, packs, pending) }
 
     val uiState: StateFlow<SettingsUiState> = combine(
         combine(
@@ -133,11 +146,15 @@ class SettingsViewModel @Inject constructor(
             diagnosticsFlow,
         ) { preview, library, diag -> Triple(preview, library, diag) },
         fontStateFlow,
-    ) { (prefs, gestures, count), (msg, wallMsg, fontMsg), (preview, library, diag), (fonts, dlMap, errMap) ->
+        phase7StateFlow,
+    ) { (prefs, gestures, count), (msg, wallMsg, fontMsg), (preview, library, diag), (fonts, dlMap, errMap), (apps, packs, pending) ->
         SettingsUiState(
             prefs = prefs,
             gestures = gestures.toImmutableList(),
             indexedAppCount = count,
+            allApps = apps.toImmutableList(),
+            installedIconPacks = packs.toImmutableList(),
+            pendingBackupRestore = pending,
             backupMessage = msg,
             wallpaperMessage = wallMsg,
             fontMessage = fontMsg,
@@ -762,6 +779,119 @@ class SettingsViewModel @Inject constructor(
 
     fun setFolderStyle(style: app.aether.core.model.FolderStyle) {
         viewModelScope.launch { preferencesRepository.setFolderStyle(style) }
+    }
+
+    fun setFolderIconPreviewMode(mode: app.aether.core.model.FolderIconPreviewMode) {
+        viewModelScope.launch { preferencesRepository.setFolderIconPreviewMode(mode) }
+    }
+
+    fun setHomeClockScale(scale: Float) {
+        viewModelScope.launch { preferencesRepository.setHomeClockScale(scale) }
+    }
+
+    fun setHomeDateFormat(format: app.aether.core.model.HomeDateFormat) {
+        viewModelScope.launch { preferencesRepository.setHomeDateFormat(format) }
+    }
+
+    fun setHomeWidgetPosition(position: app.aether.core.model.HomeWidgetPosition) {
+        viewModelScope.launch { preferencesRepository.setHomeWidgetPosition(position) }
+    }
+
+    // Phase 7: Real Android Icon Packs & Per-App Overrides
+    fun refreshInstalledIconPacks() {
+        viewModelScope.launch(Dispatchers.IO) {
+            installedIconPacksFlow.value = iconPackManager.discoverInstalledIconPacks()
+        }
+    }
+
+    fun setIconPackPackage(packageName: String?) {
+        viewModelScope.launch {
+            preferencesRepository.setIconPackPackage(packageName)
+            iconEngine.clearAllCaches()
+        }
+    }
+
+    fun setIconOverride(appKey: String, drawableKey: String?) {
+        viewModelScope.launch {
+            preferencesRepository.setIconOverride(appKey, drawableKey)
+            iconEngine.clearAllCaches()
+        }
+    }
+
+    fun clearAllIconOverrides() {
+        viewModelScope.launch {
+            preferencesRepository.clearAllIconOverrides()
+            preferencesRepository.setIconPackPackage(null)
+            iconEngine.clearAllCaches()
+        }
+    }
+
+    suspend fun loadIconPackPreviews(packPackage: String, maxCount: Int = 5): List<Bitmap> =
+        iconPackManager.loadPreviewBitmaps(packPackage, maxCount)
+
+    suspend fun loadIconPackDrawables(packPackage: String, limit: Int = 60): List<Pair<String, Bitmap>> =
+        iconPackManager.loadSelectableDrawables(packPackage, limit)
+
+    // Phase 7: Explicit Gesture Action & Target App Binding
+    fun setGestureBinding(trigger: GestureTrigger, action: GestureActionType, targetAppKey: String? = null) {
+        viewModelScope.launch {
+            gestureRepository.updateBinding(GestureBinding(trigger, action, targetAppKey))
+        }
+    }
+
+    // Phase 7: App Management (Hide / Restore / Pin / Custom Labels)
+    fun setAppHidden(appKey: String, hidden: Boolean) {
+        viewModelScope.launch { appCatalogRepository.setHidden(appKey, hidden) }
+    }
+
+    fun restoreAllHiddenApps() {
+        viewModelScope.launch {
+            uiState.value.allApps.filter { it.isHidden }.forEach { app ->
+                appCatalogRepository.setHidden(app.key, false)
+            }
+        }
+    }
+
+    fun setAppHomePin(appKey: String, pinned: Boolean) {
+        viewModelScope.launch {
+            val rank = if (pinned) uiState.value.allApps.count { it.isPinnedHome } else -1
+            appCatalogRepository.setHomePin(appKey, pinned, rank)
+        }
+    }
+
+    fun renameAppLabel(appKey: String, customLabel: String?) {
+        viewModelScope.launch { appCatalogRepository.setCustomLabel(appKey, customLabel) }
+    }
+
+    // Phase 7: Safe Backup Import Preview + User Confirmation (NEVER overwrites blindly)
+    fun previewBackupBytes(bytes: ByteArray) {
+        viewModelScope.launch {
+            when (val res = backupRepository.validateBackup(bytes)) {
+                is BackupCodec.DecodeResult.Success -> {
+                    pendingBackupFlow.value = res.backup
+                    backupMessageFlow.value = null
+                }
+                is BackupCodec.DecodeResult.Error -> {
+                    pendingBackupFlow.value = null
+                    backupMessageFlow.value = res.reason
+                }
+            }
+        }
+    }
+
+    fun confirmBackupRestore() {
+        val pending = pendingBackupFlow.value ?: return
+        pendingBackupFlow.value = null
+        viewModelScope.launch {
+            backupRepository.applyValidatedBackup(pending)
+            iconEngine.clearAllCaches()
+            backupMessageFlow.value = "Restored backup v${pending.schemaVersion} (${pending.folders.size} folders, ${pending.appCustomizations.size} customized apps)."
+        }
+    }
+
+    fun dismissPendingBackup() {
+        pendingBackupFlow.value = null
+        backupMessageFlow.value = "Backup import cancelled. Existing settings were kept."
     }
 
     fun clearSearchHistory() {

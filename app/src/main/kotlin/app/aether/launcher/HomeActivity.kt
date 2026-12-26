@@ -221,7 +221,7 @@ class HomeActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            val iconLoader = remember(prefs.iconPackMode, prefs.iconMaskShape) {
+            val iconLoader = remember(prefs.iconPackMode, prefs.iconMaskShape, prefs.iconPackPackage, prefs.iconOverrides) {
                 object : AetherIconLoader {
                     override fun peek(
                         appKey: String,
@@ -234,6 +234,8 @@ class HomeActivity : ComponentActivity() {
                             maskShape = prefs.iconMaskShape,
                             sizePx = sizePx,
                             versionCode = versionCode,
+                            externalPackPackage = prefs.iconPackPackage,
+                            overrideDrawableKey = prefs.iconOverrides[appKey],
                         ),
                     )?.asImageBitmap()
 
@@ -251,6 +253,8 @@ class HomeActivity : ComponentActivity() {
                             maskShape = prefs.iconMaskShape,
                             sizePx = sizePx,
                             versionCode = versionCode,
+                            externalPackPackage = prefs.iconPackPackage,
+                            overrideDrawableKey = prefs.iconOverrides[appKey],
                         ),
                         packageName = packageName,
                         activityName = activityName,

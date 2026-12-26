@@ -57,6 +57,7 @@ interface IconPackSource {
 class AetherIconEngine @Inject constructor(
     @ApplicationContext private val context: Context,
     private val discoverySource: AppDiscoverySource,
+    private val iconPackManager: AndroidIconPackManager,
 ) {
     private val memoryCache = ByteBoundedLruCache<String, Bitmap>(
         maxBytes = DEFAULT_MEMORY_CACHE_BYTES,
@@ -152,6 +153,7 @@ class AetherIconEngine @Inject constructor(
      * Trims in-memory bitmaps in response to Activity/Application.onTrimMemory().
      */
     fun onTrimMemory(aggressive: Boolean) {
+        iconPackManager.onTrimMemory(aggressive)
         if (aggressive) {
             memoryCache.evictAll()
         } else {
@@ -172,11 +174,19 @@ class AetherIconEngine @Inject constructor(
         userSerial: Long,
         densityDpi: Int,
     ): Drawable? {
+        // 1. Highest priority: explicit individual app icon override ("packPkg:drawableName")
+        val overrideKey = key.overrideDrawableKey
+        if (!overrideKey.isNullOrBlank()) {
+            iconPackManager.loadDrawableByOverrideKey(overrideKey)?.let { return it }
+        }
+        // 2. Active global external Android icon pack (ADW / Nova / Apex / Lawnchair)
         val extId = key.externalPackPackage
         if (!extId.isNullOrBlank()) {
             externalPackSources[extId]?.loadRawDrawable(packageName, activityName, userSerial, densityDpi)
                 ?.let { return it }
+            iconPackManager.loadDrawableForComponent(extId, packageName, activityName)?.let { return it }
         }
+        // 3. Fallback: OS LauncherApps icon
         val info = discoverySource.resolveActivityInfo(packageName, activityName, userSerial) ?: return null
         return runCatching { info.getBadgedIcon(densityDpi) }.getOrNull()
     }

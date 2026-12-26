@@ -68,6 +68,16 @@ class BackupRepository @Inject constructor(
         BackupCodec.encode(backup)
     }
 
+    suspend fun validateBackup(rawBytes: ByteArray): BackupCodec.DecodeResult =
+        withContext(Dispatchers.IO) {
+            BackupCodec.decode(rawBytes)
+        }
+
+    suspend fun applyValidatedBackup(backup: AetherBackup) =
+        withContext(Dispatchers.IO) {
+            applyBackup(backup)
+        }
+
     suspend fun importJson(rawBytes: ByteArray): BackupCodec.DecodeResult =
         withContext(Dispatchers.IO) {
             val decoded = BackupCodec.decode(rawBytes)

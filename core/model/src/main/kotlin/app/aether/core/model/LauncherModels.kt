@@ -54,15 +54,17 @@ enum class IconMaskShape { SQUIRCLE, CIRCLE, SHARP }
 
 enum class IconPackMode { AETHER_MONOCHROME, SYSTEM_ADAPTIVE }
 
-enum class GestureTrigger { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, SWIPE_RIGHT, PINCH_IN }
+enum class GestureTrigger { SWIPE_UP, SWIPE_DOWN, DOUBLE_TAP, SWIPE_RIGHT, PINCH_IN, LONG_PRESS, TWO_FINGER_TAP }
 
 enum class GestureActionType {
     NONE,
     OPEN_APP_DRAWER,
     EXPAND_NOTIFICATIONS,
+    OPEN_QUICK_SETTINGS,
     LOCK_SCREEN,
     OPEN_SEARCH,
     OPEN_WIDGETS,
+    OPEN_SETTINGS,
     LAUNCH_APP,
 }
 
@@ -362,6 +364,25 @@ enum class FolderStyle(val label: String) {
     MINIMAL("Minimal"),
 }
 
+enum class FolderIconPreviewMode(val label: String) {
+    GRID_2X2("2×2 Grid"),
+    STACK("Stack"),
+    LETTER("Letter"),
+}
+
+enum class HomeDateFormat(val label: String) {
+    SHORT_UPPER("SAT · DEC 26"),
+    FULL("Saturday, Dec 26"),
+    NUMERIC("26/12/2026"),
+    HIDDEN("Hidden"),
+}
+
+enum class HomeWidgetPosition(val label: String) {
+    HIDDEN("Hidden"),
+    ABOVE_APPS("Above Apps"),
+    BOTTOM("Bottom Bar"),
+}
+
 /**
  * Snapshot of user preferences persisted via Jetpack DataStore.
  */
@@ -373,6 +394,8 @@ data class LauncherPreferences(
     val iconPackMode: IconPackMode = IconPackMode.SYSTEM_ADAPTIVE,
     val iconMaskShape: IconMaskShape = IconMaskShape.SQUIRCLE,
     val iconLabelScale: Float = 1.0f,
+    val iconPackPackage: String? = null,
+    val iconOverrides: Map<String, String> = emptyMap(),
     val fontFamily: AppFontFamily = AppFontFamily.PLUS_JAKARTA_SANS,
     val fontApplyScope: FontApplyScope = FontApplyScope.ALL,
     val fontWeight: AppFontWeight = AppFontWeight.MEDIUM,
@@ -421,8 +444,11 @@ data class LauncherPreferences(
     val clockAnimationsEnabled: Boolean = true,
     val listAnimationsEnabled: Boolean = true,
     val ambientBackgroundEffectsEnabled: Boolean = true,
-    // Home & Drawer Customization (Phase 3)
+    // Home & Drawer Customization (Phase 3 & Phase 7)
     val homeClockStyle: HomeClockStyle = HomeClockStyle.INLINE,
+    val homeClockScale: Float = 1.0f,
+    val homeDateFormat: HomeDateFormat = HomeDateFormat.SHORT_UPPER,
+    val homeWidgetPosition: HomeWidgetPosition = HomeWidgetPosition.HIDDEN,
     val homeLayoutMode: HomeLayoutMode = HomeLayoutMode.LIST,
     val homeGridColumns: Int = 4,
     val homeIconSizeDp: Int = 40,
@@ -436,6 +462,7 @@ data class LauncherPreferences(
     val drawerShowRecentSection: Boolean = true,
     val drawerShowFavoritesSection: Boolean = true,
     val folderStyle: FolderStyle = FolderStyle.SQUIRCLE,
+    val folderIconPreviewMode: FolderIconPreviewMode = FolderIconPreviewMode.GRID_2X2,
     val recentSearchQueries: List<String> = emptyList(),
     // Behavior
     val oneHandedMode: Boolean = true,

@@ -45,6 +45,7 @@ data class HomeUiState(
     val allApps: ImmutableList<AppEntry> = persistentListOf(),
     val notificationCounts: ImmutableMap<String, Int> = persistentMapOf(),
     val gestureActions: ImmutableMap<GestureTrigger, GestureActionType> = persistentMapOf(),
+    val gestureTargets: ImmutableMap<GestureTrigger, String> = persistentMapOf(),
     val prefs: LauncherPreferences = LauncherPreferences(),
 ) {
     val notificationDotsEnabled: Boolean get() = prefs.notificationDotsEnabled
@@ -82,7 +83,11 @@ class HomeViewModel @Inject constructor(
         .distinctUntilChanged()
 
     private val gesturesFlow = gestureRepository.bindings
-        .map { list -> list.associate { it.trigger to it.actionType }.toImmutableMap() }
+        .map { list ->
+            val actions = list.associate { it.trigger to it.actionType }.toImmutableMap()
+            val targets = list.mapNotNull { b -> b.actionTarget?.let { b.trigger to it } }.toMap().toImmutableMap()
+            actions to targets
+        }
         .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
 
@@ -91,8 +96,8 @@ class HomeViewModel @Inject constructor(
         deviceStatusMonitor.observeBattery(),
         notificationsFlow,
         gesturesFlow,
-    ) { clock, battery, notifs, gestures ->
-        StatusBundle(clock, battery, notifs, gestures)
+    ) { clock, battery, notifs, (gestures, targets) ->
+        StatusBundle(clock, battery, notifs, gestures, targets)
     }
 
     private data class StatusBundle(
@@ -100,6 +105,7 @@ class HomeViewModel @Inject constructor(
         val battery: BatteryStatus,
         val notifs: ImmutableMap<String, Int>,
         val gestures: ImmutableMap<GestureTrigger, GestureActionType>,
+        val targets: ImmutableMap<GestureTrigger, String>,
     )
 
     val uiState: StateFlow<HomeUiState> = combine(
@@ -117,6 +123,7 @@ class HomeViewModel @Inject constructor(
             allApps = all,
             notificationCounts = status.notifs,
             gestureActions = status.gestures,
+            gestureTargets = status.targets,
             prefs = prefs,
         )
     }.stateIn(
@@ -131,8 +138,19 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    fun launchAppByKey(appKey: String?): Boolean {
+        if (appKey.isNullOrBlank()) return false
+        val target = uiState.value.allApps.firstOrNull { it.key == appKey } ?: return false
+        launchApp(target)
+        return true
+    }
+
     fun expandNotificationShade() {
         deviceStatusMonitor.expandNotificationShade()
+    }
+
+    fun expandQuickSettings() {
+        deviceStatusMonitor.expandQuickSettings()
     }
 
     fun pinToHome(app: AppEntry) {
@@ -144,6 +162,12 @@ class HomeViewModel @Inject constructor(
     fun unpinFromHome(app: AppEntry) {
         viewModelScope.launch {
             appCatalogRepository.setHomePin(app.key, pinned = false, rank = -1)
+        }
+    }
+
+    fun renameApp(app: AppEntry, newLabel: String?) {
+        viewModelScope.launch {
+            appCatalogRepository.setCustomLabel(app.key, newLabel)
         }
     }
 
@@ -203,6 +227,12 @@ class HomeViewModel @Inject constructor(
     fun removeAppFromFolder(folderId: Long, appKey: String) {
         viewModelScope.launch {
             folderRepository.removeAppFromFolder(folderId, appKey)
+        }
+    }
+
+    fun reorderFolderApps(folderId: Long, orderedAppKeys: List<String>) {
+        viewModelScope.launch {
+            folderRepository.reorderFolderApps(folderId, orderedAppKeys)
         }
     }
 }

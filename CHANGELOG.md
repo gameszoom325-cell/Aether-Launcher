@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26 (Stable Release)
+
+### Added
+- **Advanced Home Personalization:** Adjustable clock size (`75%–140%`), date display formats (`Short`, `Full`, `Numeric`, `Hidden`), compact Home widget strip positioning (`Hidden`, `Above Apps`, `Bottom Bar`), custom app labels (rename/reset from Home & App Management), and live Home personalization preview card.
+- **Real Android Icon Pack Support:** `AndroidIconPackManager` discovering installed ADW / Nova / Apex / Lawnchair compatible icon packs via `appfilter.xml`, live icon previews, global pack application, individual per-app icon overrides picker, and one-tap restore defaults.
+- **Folder Customization & Reordering:** Reorder apps inside folders (`↑`/`↓` arrows + Room rank persistence), remove apps directly, and real folder preview icons (`2×2 Grid`, `Stack`, `Letter`).
+- **Expanded Gestures Studio:** Explicit action picker dialog (no blind cycling), `Long press` and `Two-finger tap` triggers, `Quick Settings` and `Open Settings` actions, and real **Launch selected app** binding with 32 dp top/bottom edge guards.
+- **App Management Studio:** Dedicated `AppManagementPane` with **Hidden / Favorites / All Apps** tabs, **Restore all** hidden apps, pin/unpin Home shortcuts, and custom app label renaming.
+- **Safe Backup Confirmation:** Split backup validation from application so imports preview included counts and **always require user confirmation** before overwriting existing settings.
+
+### Changed
+- **Versioning:** Bumped `appVersionName` to **`1.0.0`** and `appVersionCode` to **`4`** (`app.aether.launcher`).
+- **Documentation:** Updated `README.md`, `CHANGELOG.md`, and created `docs/release-notes/v1.0.0.md`.
+- **Release Pipeline:** Updated GitHub Actions release workflow to build and attach both APK and AAB artifacts.
+
+### Fixed
+- Added `kotlinx-serialization-json` dependency to `:core:datastore` for `iconOverrides` map persistence.
+- Fixed `setCustomLabel` invocation in `HomeViewModel` and `SettingsViewModel`.
+- Hardened `BackupCodec` with `homeClockScale` clamping and `iconOverrides` blank-entry sanitization (+ unit test coverage).
+- Updated design system preview label to `v1.0.0`.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

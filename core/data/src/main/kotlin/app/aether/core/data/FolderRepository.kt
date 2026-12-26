@@ -53,4 +53,14 @@ class FolderRepository @Inject constructor(
         withContext(Dispatchers.IO) {
             folderDao.deleteFolderItem(folderId, appKey)
         }
+
+    suspend fun reorderFolderApps(folderId: Long, orderedAppKeys: List<String>) =
+        withContext(Dispatchers.IO) {
+            val items = orderedAppKeys.mapIndexed { idx, appKey ->
+                FolderItemEntity(folderId = folderId, appKey = appKey, rank = idx)
+            }
+            if (items.isNotEmpty()) {
+                folderDao.upsertFolderItems(items)
+            }
+        }
 }

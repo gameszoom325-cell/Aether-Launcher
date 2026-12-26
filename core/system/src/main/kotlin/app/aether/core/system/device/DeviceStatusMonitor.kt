@@ -90,4 +90,19 @@ class DeviceStatusMonitor @Inject constructor(
             method.invoke(service)
         }
     }
+
+    /**
+     * Expands Android Quick Settings where permitted, falling back to notifications.
+     */
+    @SuppressLint("WrongConstant", "PrivateApi")
+    fun expandQuickSettings() {
+        val opened = runCatching {
+            val service = context.getSystemService("statusbar") ?: return@runCatching false
+            val cls = Class.forName("android.app.StatusBarManager")
+            val method = cls.getMethod("expandSettingsPanel")
+            method.invoke(service)
+            true
+        }.getOrDefault(false)
+        if (!opened) expandNotificationShade()
+    }
 }

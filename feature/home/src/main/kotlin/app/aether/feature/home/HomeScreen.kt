@@ -88,12 +88,15 @@ import app.aether.core.designsystem.theme.AetherSize
 import app.aether.core.designsystem.theme.AetherSpacing
 import app.aether.core.designsystem.theme.AetherThemeTokens
 import app.aether.core.model.AppEntry
+import app.aether.core.model.FolderIconPreviewMode
 import app.aether.core.model.FolderInfo
 import app.aether.core.model.FolderStyle
 import app.aether.core.model.GestureActionType
 import app.aether.core.model.GestureTrigger
 import app.aether.core.model.HomeClockStyle
+import app.aether.core.model.HomeDateFormat
 import app.aether.core.model.HomeLayoutMode
+import app.aether.core.model.HomeWidgetPosition
 import app.aether.core.model.ThemePolarity
 import app.aether.core.model.WallpaperScaleMode
 import app.aether.core.model.WallpaperScrimTone
@@ -102,7 +105,9 @@ import java.util.Locale
 
 private val HOUR_FMT = DateTimeFormatter.ofPattern("HH", Locale.getDefault())
 private val MIN_FMT = DateTimeFormatter.ofPattern("mm", Locale.getDefault())
-private val DATE_FMT = DateTimeFormatter.ofPattern("EEE · MMM d", Locale.getDefault())
+private val DATE_FMT_SHORT = DateTimeFormatter.ofPattern("EEE · MMM d", Locale.getDefault())
+private val DATE_FMT_FULL = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault())
+private val DATE_FMT_NUMERIC = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.getDefault())
 
 /**
  * Phase 3 Aether Aurora Home Screen:
@@ -237,16 +242,23 @@ fun HomeScreen(
         when (action) {
             GestureActionType.OPEN_APP_DRAWER -> onOpenDrawer()
             GestureActionType.EXPAND_NOTIFICATIONS -> viewModel.expandNotificationShade()
+            GestureActionType.OPEN_QUICK_SETTINGS -> viewModel.expandQuickSettings()
             GestureActionType.OPEN_SEARCH -> onOpenSearch()
             GestureActionType.OPEN_WIDGETS -> onOpenWidgets()
+            GestureActionType.OPEN_SETTINGS -> onOpenSettings()
             GestureActionType.LOCK_SCREEN -> onOpenSettings()
-            GestureActionType.LAUNCH_APP -> onOpenDrawer()
+            GestureActionType.LAUNCH_APP -> {
+                if (!viewModel.launchAppByKey(state.gestureTargets[trigger])) {
+                    onOpenDrawer()
+                }
+            }
             GestureActionType.NONE -> Unit
         }
     }
 
     var activeFolderId by remember { mutableStateOf<Long?>(null) }
     var contextApp by remember { mutableStateOf<AppEntry?>(null) }
+    var renameTargetApp by remember { mutableStateOf<AppEntry?>(null) }
     var folderDialogTargetApp by remember { mutableStateOf<AppEntry?>(null) }
     var showShortcutPicker by remember { mutableStateOf(false) }
     var reorderMode by remember { mutableStateOf(false) }
@@ -268,12 +280,28 @@ fun HomeScreen(
         modifier = modifier
             .fillMaxSize()
             .background(if (isDarkTheme) AetherColors.DarkBackground else AetherColors.LightBackground)
-            .pointerInput(state.gestureActions, onOpenDrawer, onOpenSearch, onOpenWidgets) {
+            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
                 detectTapGestures(
                     onDoubleTap = { executeGesture(GestureTrigger.DOUBLE_TAP, GestureActionType.OPEN_SEARCH) },
+                    onLongPress = { executeGesture(GestureTrigger.LONG_PRESS, GestureActionType.OPEN_SETTINGS) },
                 )
             }
-            .pointerInput(state.gestureActions, onOpenDrawer, onOpenSearch, onOpenWidgets) {
+            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
+                awaitPointerEventScope {
+                    var twoFingerTriggered = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressed = event.changes.count { it.pressed }
+                        if (pressed == 2 && !twoFingerTriggered) {
+                            twoFingerTriggered = true
+                            executeGesture(GestureTrigger.TWO_FINGER_TAP, GestureActionType.OPEN_WIDGETS)
+                        } else if (pressed == 0) {
+                            twoFingerTriggered = false
+                        }
+                    }
+                }
+            }
+            .pointerInput(state.gestureActions, state.gestureTargets, onOpenDrawer, onOpenSearch, onOpenWidgets, onOpenSettings) {
                 var totalDrag = 0f
                 var validStart = false
                 detectVerticalDragGestures(
@@ -289,7 +317,7 @@ fun HomeScreen(
                     onVerticalDrag = { _, delta -> if (validStart) totalDrag += delta },
                 )
             }
-            .pointerInput(state.gestureActions, onOpenSearch, onOpenWidgets) {
+            .pointerInput(state.gestureActions, state.gestureTargets, onOpenSearch, onOpenWidgets, onOpenSettings) {
                 var totalH = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { totalH = 0f },
@@ -300,7 +328,7 @@ fun HomeScreen(
                     onHorizontalDrag = { _, delta -> totalH += delta },
                 )
             }
-            .pointerInput(state.gestureActions, onOpenWidgets) {
+            .pointerInput(state.gestureActions, state.gestureTargets, onOpenWidgets, onOpenSettings) {
                 var pinched = false
                 detectTransformGestures { _, _, zoom, _ ->
                     if (!pinched && zoom < 0.78f) {
@@ -335,7 +363,14 @@ fun HomeScreen(
             ) {
                 val hoursText = remember(state.clock.time) { state.clock.time.format(HOUR_FMT) }
                 val minutesText = remember(state.clock.time) { state.clock.time.format(MIN_FMT) }
-                val dateText = remember(state.clock.date) { state.clock.date.format(DATE_FMT) }
+                val dateText = remember(state.clock.date, prefs.homeDateFormat) {
+                    when (prefs.homeDateFormat) {
+                        HomeDateFormat.SHORT_UPPER -> state.clock.date.format(DATE_FMT_SHORT)
+                        HomeDateFormat.FULL -> state.clock.date.format(DATE_FMT_FULL)
+                        HomeDateFormat.NUMERIC -> state.clock.date.format(DATE_FMT_NUMERIC)
+                        HomeDateFormat.HIDDEN -> ""
+                    }
+                }
                 AetherClockDisplay(
                     hoursText = hoursText,
                     minutesText = minutesText,
@@ -344,6 +379,8 @@ fun HomeScreen(
                     secondaryColor = secondaryInk,
                     accentColor = AetherThemeTokens.colors.cyan,
                     styleOption = clockStyleOption,
+                    clockScale = prefs.homeClockScale,
+                    showDate = prefs.homeDateFormat != HomeDateFormat.HIDDEN,
                     animationsEnabled = prefs.clockAnimationsEnabled && !prefs.reduceAnimations,
                     textShadowEnabled = prefs.textShadowEnabled && prefs.wallpaperId != "solid",
                     isDarkBackdrop = isDarkBackdrop,
@@ -437,6 +474,20 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            if (prefs.homeWidgetPosition == HomeWidgetPosition.ABOVE_APPS) {
+                HomeCompactWidgetStrip(
+                    batteryPercent = state.battery.percent,
+                    isCharging = state.battery.isCharging,
+                    appCount = state.allApps.size,
+                    folderCount = state.folders.size,
+                    chipSurface = chipSurface,
+                    primaryInk = primaryInk,
+                    secondaryInk = secondaryInk,
+                    onClick = onOpenWidgets,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
             // Open thumb-zone favorites & folders — switchable List OR Grid!
             if (prefs.homeLayoutMode == HomeLayoutMode.GRID && !reorderMode) {
                 LazyVerticalGrid(
@@ -489,19 +540,38 @@ fun HomeScreen(
                         key = { _, folder -> "folder:${folder.id}" },
                         contentType = { _, _ -> "folder_grid" },
                     ) { _, folder ->
-                        AetherAppTile(
-                            label = folder.title,
-                            fallbackIconRes = DsR.drawable.ic_aether_folder,
-                            iconTint = AetherThemeTokens.colors.violet,
-                            containerColor = AetherThemeTokens.colors.violet.copy(alpha = 0.20f),
-                            labelColor = primaryInk,
-                            iconShape = folderShape,
-                            iconSize = iconSize,
-                            showLabel = prefs.homeShowLabels,
-                            labelScale = prefs.iconLabelScale,
-                            onClick = { activeFolderId = folder.id },
-                            modifier = Modifier.animateItem(),
-                        )
+                        Column(
+                            modifier = Modifier
+                                .animateItem()
+                                .clip(AetherShapes.medium)
+                                .clickable(role = Role.Button) { activeFolderId = folder.id }
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            FolderPreviewIcon(
+                                folder = folder,
+                                allApps = state.allApps,
+                                previewMode = prefs.folderIconPreviewMode,
+                                shape = folderShape,
+                                size = iconSize,
+                                containerColor = if (prefs.folderStyle == FolderStyle.MINIMAL) Color.Transparent
+                                else AetherThemeTokens.colors.violet.copy(alpha = 0.22f),
+                                tint = AetherThemeTokens.colors.violet,
+                            )
+                            if (prefs.homeShowLabels) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = folder.title,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = (12f * prefs.iconLabelScale).sp,
+                                        shadow = labelShadow,
+                                    ),
+                                    color = primaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -606,25 +676,62 @@ fun HomeScreen(
                         key = { _, folder -> "folder:${folder.id}" },
                         contentType = { _, _ -> "folder" },
                     ) { _, folder ->
-                        AetherFavoriteAppRow(
-                            label = folder.title,
-                            fallbackIconRes = DsR.drawable.ic_aether_folder,
-                            iconTint = AetherThemeTokens.colors.violet,
-                            iconContainerColor = if (prefs.folderStyle == FolderStyle.MINIMAL) Color.Transparent
-                            else AetherThemeTokens.colors.violet.copy(alpha = 0.20f),
-                            labelColor = primaryInk,
-                            secondaryColor = secondaryInk,
-                            textShadow = labelShadow,
-                            iconShape = folderShape,
-                            iconSize = iconSize,
-                            showLabel = prefs.homeShowLabels,
-                            labelScale = prefs.iconLabelScale,
-                            trailingCount = folder.itemKeys.size,
-                            onClick = { activeFolderId = folder.id },
-                            modifier = Modifier.animateItem(),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .animateItem()
+                                .fillMaxWidth()
+                                .clip(AetherShapes.medium)
+                                .clickable(role = Role.Button) { activeFolderId = folder.id }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FolderPreviewIcon(
+                                folder = folder,
+                                allApps = state.allApps,
+                                previewMode = prefs.folderIconPreviewMode,
+                                shape = folderShape,
+                                size = iconSize,
+                                containerColor = if (prefs.folderStyle == FolderStyle.MINIMAL) Color.Transparent
+                                else AetherThemeTokens.colors.violet.copy(alpha = 0.20f),
+                                tint = AetherThemeTokens.colors.violet,
+                            )
+                            if (prefs.homeShowLabels) {
+                                Spacer(modifier = Modifier.width(16.dp))
+                                Text(
+                                    text = folder.title,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = (16f * prefs.iconLabelScale).sp,
+                                        shadow = labelShadow,
+                                    ),
+                                    color = primaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = folder.itemKeys.size.toString(),
+                                    style = AetherThemeTokens.extraTypography.monoSmall,
+                                    color = secondaryInk,
+                                )
+                            }
+                        }
                     }
                 }
+            }
+
+            if (prefs.homeWidgetPosition == HomeWidgetPosition.BOTTOM) {
+                Spacer(modifier = Modifier.height(8.dp))
+                HomeCompactWidgetStrip(
+                    batteryPercent = state.battery.percent,
+                    isCharging = state.battery.isCharging,
+                    appCount = state.allApps.size,
+                    folderCount = state.folders.size,
+                    chipSurface = chipSurface,
+                    primaryInk = primaryInk,
+                    secondaryInk = secondaryInk,
+                    onClick = onOpenWidgets,
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -702,6 +809,7 @@ fun HomeScreen(
                     onDeleteFolder = { viewModel.deleteFolder(folder.id) },
                     onAddApp = { viewModel.addAppToFolder(folder, it) },
                     onRemoveApp = { viewModel.removeAppFromFolder(folder.id, it) },
+                    onReorderApps = { viewModel.reorderFolderApps(folder.id, it) },
                 )
             }
         }
@@ -829,6 +937,17 @@ fun HomeScreen(
                     )
                     AetherHairlineDivider()
                     AetherSettingsRow(
+                        title = "Rename label",
+                        subtitle = if (app.customLabel != null) "Custom: ${app.customLabel}" else "Set a custom Home/Drawer name",
+                        leadingIconRes = DsR.drawable.ic_aether_edit,
+                        leadingTint = AetherThemeTokens.colors.accent,
+                        onClick = {
+                            renameTargetApp = app
+                            contextApp = null
+                        },
+                    )
+                    AetherHairlineDivider()
+                    AetherSettingsRow(
                         title = "Remove from home",
                         leadingIconRes = DsR.drawable.ic_aether_pin,
                         leadingTint = AetherThemeTokens.colors.cyan,
@@ -867,6 +986,24 @@ fun HomeScreen(
             }
         }
 
+        renameTargetApp?.let { targetApp ->
+            FolderNameDialog(
+                title = "Custom label",
+                initialName = targetApp.customLabel ?: targetApp.label,
+                confirmText = "Save",
+                secondaryActionText = if (targetApp.customLabel != null) "Reset" else null,
+                onSecondaryAction = {
+                    viewModel.renameApp(targetApp, null)
+                    renameTargetApp = null
+                },
+                onConfirm = { newLabel ->
+                    viewModel.renameApp(targetApp, newLabel)
+                    renameTargetApp = null
+                },
+                onDismiss = { renameTargetApp = null },
+            )
+        }
+
         folderDialogTargetApp?.let { targetApp ->
             FolderNameDialog(
                 title = "New folder",
@@ -879,6 +1016,53 @@ fun HomeScreen(
                 onDismiss = { folderDialogTargetApp = null },
             )
         }
+    }
+}
+
+@Composable
+private fun HomeCompactWidgetStrip(
+    batteryPercent: Int,
+    isCharging: Boolean,
+    appCount: Int,
+    folderCount: Int,
+    chipSurface: Color,
+    primaryInk: Color,
+    secondaryInk: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(chipSurface)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(if (isCharging) AetherThemeTokens.colors.cyan else AetherThemeTokens.colors.success),
+            )
+            Text(
+                text = if (isCharging) "$batteryPercent% Charging" else "$batteryPercent% Battery",
+                style = AetherThemeTokens.extraTypography.monoSmall,
+                color = primaryInk,
+            )
+        }
+        Text(
+            text = "$appCount apps · $folderCount folders · Widgets →",
+            style = MaterialTheme.typography.labelSmall,
+            color = secondaryInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -915,5 +1099,132 @@ private fun QuickNavLabel(
             color = inkColor,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun FolderPreviewIcon(
+    folder: FolderInfo,
+    allApps: List<AppEntry>,
+    previewMode: FolderIconPreviewMode,
+    shape: androidx.compose.ui.graphics.Shape,
+    size: androidx.compose.ui.unit.Dp,
+    containerColor: Color,
+    tint: Color,
+) {
+    val previewApps = remember(folder.itemKeys, allApps) {
+        val byKey = allApps.associateBy { it.key }
+        folder.itemKeys.take(4).mapNotNull { byKey[it] }
+    }
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(shape)
+            .background(containerColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (previewMode) {
+            FolderIconPreviewMode.LETTER -> {
+                Text(
+                    text = folder.title.firstOrNull()?.uppercase() ?: "F",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = tint,
+                )
+            }
+            FolderIconPreviewMode.STACK -> {
+                val first = previewApps.firstOrNull()
+                if (first != null) {
+                    val bmp = rememberLazyAppIcon(
+                        appKey = first.key,
+                        packageName = first.packageName,
+                        activityName = first.activityName,
+                        userSerial = first.userSerial,
+                        versionCode = first.lastUpdatedMs,
+                        size = size,
+                    )
+                    if (bmp != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(size * 0.68f)
+                                .graphicsLayer { translationX = 3f; translationY = -3f; alpha = 0.35f }
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(tint),
+                        )
+                        androidx.compose.foundation.Image(
+                            bitmap = bmp,
+                            contentDescription = folder.title,
+                            modifier = Modifier
+                                .size(size * 0.68f)
+                                .clip(RoundedCornerShape(8.dp)),
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(DsR.drawable.ic_aether_folder),
+                            contentDescription = folder.title,
+                            tint = tint,
+                            modifier = Modifier.size(size * 0.50f),
+                        )
+                    }
+                } else {
+                    Icon(
+                        painter = painterResource(DsR.drawable.ic_aether_folder),
+                        contentDescription = folder.title,
+                        tint = tint,
+                        modifier = Modifier.size(size * 0.50f),
+                    )
+                }
+            }
+            FolderIconPreviewMode.GRID_2X2 -> {
+                if (previewApps.isEmpty()) {
+                    Icon(
+                        painter = painterResource(DsR.drawable.ic_aether_folder),
+                        contentDescription = folder.title,
+                        tint = tint,
+                        modifier = Modifier.size(size * 0.50f),
+                    )
+                } else {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        val cell = size * 0.30f
+                        for (row in 0..1) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                for (col in 0..1) {
+                                    val app = previewApps.getOrNull(row * 2 + col)
+                                    if (app != null) {
+                                        val bmp = rememberLazyAppIcon(
+                                            appKey = app.key,
+                                            packageName = app.packageName,
+                                            activityName = app.activityName,
+                                            userSerial = app.userSerial,
+                                            versionCode = app.lastUpdatedMs,
+                                            size = cell,
+                                        )
+                                        if (bmp != null) {
+                                            androidx.compose.foundation.Image(
+                                                bitmap = bmp,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(cell).clip(RoundedCornerShape(4.dp)),
+                                            )
+                                        } else {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(cell)
+                                                    .clip(RoundedCornerShape(4.dp))
+                                                    .background(tint.copy(alpha = 0.45f)),
+                                            )
+                                        }
+                                    } else {
+                                        Spacer(modifier = Modifier.size(cell))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

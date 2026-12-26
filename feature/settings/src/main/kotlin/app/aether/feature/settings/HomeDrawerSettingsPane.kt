@@ -1,6 +1,9 @@
 package app.aether.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,7 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -17,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.component.AetherHairlineDivider
 import app.aether.core.designsystem.component.AetherSectionHeader
@@ -55,6 +64,87 @@ internal fun HomeDrawerSettingsPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
+            // Live Personalization Preview (font, clock style/scale, date, icons, colors, wallpaper, folder style)
+            val previewShape = when (prefs.folderStyle) {
+                FolderStyle.SQUIRCLE -> RoundedCornerShape(14.dp)
+                FolderStyle.PILL -> CircleShape
+                FolderStyle.MINIMAL -> RectangleShape
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(164.dp)
+                    .clip(RoundedCornerShape(22.dp)),
+            ) {
+                val isDark = isSystemInDarkTheme()
+                val homeBmp = app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap.current
+                app.aether.core.designsystem.effects.WallpaperLayer(
+                    config = app.aether.core.designsystem.effects.WallpaperLayerConfig(
+                        wallpaperId = prefs.wallpaperId,
+                        customBitmap = homeBmp,
+                        scrimAlpha = prefs.scrimAlpha,
+                        blurDp = prefs.wallpaperBlurDp,
+                        opacity = prefs.wallpaperOpacity,
+                        gradientVignetteEnabled = prefs.gradientVignetteEnabled,
+                    ),
+                    isDarkTheme = isDark,
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    app.aether.core.designsystem.effects.AetherClockDisplay(
+                        hoursText = "09",
+                        minutesText = "41",
+                        dateText = when (prefs.homeDateFormat) {
+                            app.aether.core.model.HomeDateFormat.SHORT_UPPER -> "SAT · DEC 26"
+                            app.aether.core.model.HomeDateFormat.FULL -> "Saturday, December 26"
+                            app.aether.core.model.HomeDateFormat.NUMERIC -> "26/12/2026"
+                            app.aether.core.model.HomeDateFormat.HIDDEN -> ""
+                        },
+                        primaryColor = Color(0xFFF4F7FF),
+                        secondaryColor = AetherThemeTokens.colors.lavender,
+                        accentColor = AetherThemeTokens.colors.cyan,
+                        styleOption = when (prefs.homeClockStyle) {
+                            HomeClockStyle.INLINE -> app.aether.core.designsystem.effects.ClockStyleOption.INLINE
+                            HomeClockStyle.STACKED -> app.aether.core.designsystem.effects.ClockStyleOption.STACKED
+                            HomeClockStyle.MINIMAL -> app.aether.core.designsystem.effects.ClockStyleOption.MINIMAL
+                        },
+                        clockScale = (prefs.homeClockScale * 0.62f).coerceIn(0.45f, 0.90f),
+                        showDate = prefs.homeDateFormat != app.aether.core.model.HomeDateFormat.HIDDEN,
+                        animationsEnabled = false,
+                        textShadowEnabled = prefs.textShadowEnabled,
+                        isDarkBackdrop = true,
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(minOf(prefs.homeGridColumns, 4)) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .size((prefs.homeIconSizeDp * 0.62f).dp)
+                                    .clip(previewShape)
+                                    .background(
+                                        if (idx == 3) AetherThemeTokens.colors.violet.copy(alpha = 0.40f)
+                                        else AetherThemeTokens.colors.accent.copy(alpha = 0.28f),
+                                    ),
+                            )
+                        }
+                        if (prefs.homeShowLabels) {
+                            Text(
+                                text = "${prefs.homeGridColumns} cols · ${prefs.homeIconSizeDp}dp",
+                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                color = Color.White.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
             // === HOME SCREEN ===
             AetherSectionHeader(title = "Home Screen")
 
@@ -69,6 +159,41 @@ internal fun HomeDrawerSettingsPane(
                 options = persistentListOf("Inline", "Stacked", "Minimal"),
                 selectedIndex = clockStyles.indexOf(prefs.homeClockStyle).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setHomeClockStyle(clockStyles[idx]) },
+            )
+
+            SettingSliderRow(
+                label = "Clock size",
+                valueText = "${(prefs.homeClockScale * 100).toInt()}%",
+                value = prefs.homeClockScale,
+                range = 0.75f..1.40f,
+                onValueChange = viewModel::setHomeClockScale,
+            )
+
+            Text(
+                text = "Date display",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = 8.dp, bottom = 8.dp, start = 4.dp),
+            )
+            val dateFormats = app.aether.core.model.HomeDateFormat.entries
+            AetherSegmentedControl(
+                options = persistentListOf("Short", "Full", "Numeric", "Hidden"),
+                selectedIndex = dateFormats.indexOf(prefs.homeDateFormat).coerceAtLeast(0),
+                onSelect = { idx -> viewModel.setHomeDateFormat(dateFormats[idx]) },
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "Home widget strip position",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
+            )
+            val widgetPositions = app.aether.core.model.HomeWidgetPosition.entries
+            AetherSegmentedControl(
+                options = persistentListOf("Hidden", "Above", "Bottom"),
+                selectedIndex = widgetPositions.indexOf(prefs.homeWidgetPosition).coerceAtLeast(0),
+                onSelect = { idx -> viewModel.setHomeWidgetPosition(widgetPositions[idx]) },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -247,6 +372,20 @@ internal fun HomeDrawerSettingsPane(
                 options = persistentListOf("Squircle", "Pill", "Minimal"),
                 selectedIndex = folderStyles.indexOf(prefs.folderStyle).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setFolderStyle(folderStyles[idx]) },
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "Folder icon preview",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 8.dp, start = 4.dp),
+            )
+            val previewModes = app.aether.core.model.FolderIconPreviewMode.entries
+            AetherSegmentedControl(
+                options = persistentListOf("2×2 Grid", "Stack", "Letter"),
+                selectedIndex = previewModes.indexOf(prefs.folderIconPreviewMode).coerceAtLeast(0),
+                onSelect = { idx -> viewModel.setFolderIconPreviewMode(previewModes[idx]) },
             )
 
             Spacer(modifier = Modifier.height(14.dp))
