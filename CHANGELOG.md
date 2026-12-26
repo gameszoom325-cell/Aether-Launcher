@@ -8,23 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 ## [1.0.0] - 2026-12-26 (Stable Release)
 
 ### Added
-- **Advanced Home Personalization:** Adjustable clock size (`75%–140%`), date display formats (`Short`, `Full`, `Numeric`, `Hidden`), compact Home widget strip positioning (`Hidden`, `Above Apps`, `Bottom Bar`), custom app labels (rename/reset from Home & App Management), and live Home personalization preview card.
-- **Real Android Icon Pack Support:** `AndroidIconPackManager` discovering installed ADW / Nova / Apex / Lawnchair compatible icon packs via `appfilter.xml`, live icon previews, global pack application, individual per-app icon overrides picker, and one-tap restore defaults.
-- **Folder Customization & Reordering:** Reorder apps inside folders (`↑`/`↓` arrows + Room rank persistence), remove apps directly, and real folder preview icons (`2×2 Grid`, `Stack`, `Letter`).
-- **Expanded Gestures Studio:** Explicit action picker dialog (no blind cycling), `Long press` and `Two-finger tap` triggers, `Quick Settings` and `Open Settings` actions, and real **Launch selected app** binding with 32 dp top/bottom edge guards.
-- **App Management Studio:** Dedicated `AppManagementPane` with **Hidden / Favorites / All Apps** tabs, **Restore all** hidden apps, pin/unpin Home shortcuts, and custom app label renaming.
-- **Safe Backup Confirmation:** Split backup validation from application so imports preview included counts and **always require user confirmation** before overwriting existing settings.
+- **Rebuilt Core UI & Navigation:** OLED design system (`#08090B` / `#101214` / `#22252A` / `#2563EB`) across Home, App Drawer, Folder Sheet, App Context Menu, Hidden Vault, Search, Widgets, Onboarding, and the Settings hub (`Typography`, `Iconography`, `Wallpaper & OLED`, `Focus & Profiles`).
+- **Aether Now & Profiles:** Dynamic single-slot Aether Now readout (collapses when `Idle`), `Home` / `Work` / `Sleep` / `Travel` profiles, distraction-free Home filtering, monochrome mode, and a focus countdown timer (`25m` / `45m` / `60m` / `90m`).
+- **Icon Pack & Typography Engines:** 10 lazy-loaded open-source SVG icon packs (`lucide`, `tabler`, `phosphor`, `heroicons`, `remix`, `feather`, `bootstrap`, `iconoir`, `fluent`, `mdi`) with 6×6 live preview, `.zip` import, auto-recolor, and per-app overrides; 19 bundled fonts + `.ttf`/`.otf`/`.woff2` import + independent Clock Typeface selector.
+- **Smart Widgets & Live Weather:** Dot-matrix snap canvas (`Snap 4×4` / `Free Grid`), resize/reorder/remove controls, minute-aligned clock, and real Open-Meteo weather (GPS or manual city, zero fabricated data).
+- **Universal Search & Commands:** Fuzzy search with highlighted matches, safe inline Quick Calc, quick commands (`focus 45`, `work`, `sleep`, `travel`, `vault`, `oled on`, `light`, `widgets`, `drawer`, `settings`), recent history, and copy-for-web-search fallback.
 
 ### Changed
-- **Versioning:** Bumped `appVersionName` to **`1.0.0`** and `appVersionCode` to **`4`** (`app.aether.launcher`).
-- **Documentation:** Updated `README.md`, `CHANGELOG.md`, and created `docs/release-notes/v1.0.0.md`.
-- **Release Pipeline:** Updated GitHub Actions release workflow to build and attach both APK and AAB artifacts.
+- **CI & Release Workflows:** Replaced stale Gradle CI/release workflows with Node 22 + TypeScript + unit test + Vite build pipelines (`.github/workflows/ci.yml`, `.github/workflows/release.yml`).
+- **Repository Hygiene:** Hardened `.gitignore` for `node_modules/`, `dist/`, `.env*`, `.aistudio/`, `.playwright-cli/`, and IDE files; updated `README.md` and `docs/release-notes/v1.0.0.md`.
+- **Versioning:** Unified version badge in Settings header to `APP_VERSION` (`v1.0.0`).
 
 ### Fixed
-- Added `kotlinx-serialization-json` dependency to `:core:datastore` for `iconOverrides` map persistence.
-- Fixed `setCustomLabel` invocation in `HomeViewModel` and `SettingsViewModel`.
-- Hardened `BackupCodec` with `homeClockScale` clamping and `iconOverrides` blank-entry sanitization (+ unit test coverage).
-- Updated design system preview label to `v1.0.0`.
+- Removed fabricated fallback data (`88%` battery, placeholder commute ETA, sample track title, placeholder calendar event).
+- Hardened `backupCodec.ts` with numeric clamping for `fontScale`, `fontLetterSpacingEm`, `fontLineHeight`, and `focusDurationMinutes`.
+- Fixed wallpaper preview clock overlay positioning and hairline divider contrast (`divide-[var(--aether-border)]`).
+- Updated `VisualEffectsPane` labels to match the calm minimal design system.
 
 ## [0.2.0] - 2026-12-26
 

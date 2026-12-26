@@ -175,7 +175,7 @@ export const HomeScreen: React.FC = () => {
 
   const showIcon = prefs.homeDisplayMode !== 'TYPOGRAPHY';
   const showLabel = prefs.homeDisplayMode !== 'ICON';
-  const batteryDisplay = batteryPercent !== null ? `${batteryPercent}%` : '88%';
+  const batteryDisplay = batteryPercent !== null ? `${batteryPercent}%` : null;
 
   return (
     <div
@@ -223,7 +223,7 @@ export const HomeScreen: React.FC = () => {
             >
               Search
             </button>
-            <span aria-label="Battery level">{batteryDisplay}</span>
+            {batteryDisplay && <span aria-label="Battery level">{batteryDisplay}</span>}
           </div>
         </header>
 

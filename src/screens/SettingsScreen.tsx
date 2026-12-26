@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ChevronRight, Lock, Sparkles } from 'lucide-react';
 import { useLauncher } from '../state/launcherStore';
-import { type SettingsPage } from '../models/types';
+import { APP_VERSION, type SettingsPage } from '../models/types';
 import { HomeDrawerPane } from './settings/HomeDrawerPane';
 import { AppManagementPane } from './settings/AppManagementPane';
 import { WallpaperCustomizerPane } from './settings/WallpaperPanes';
@@ -110,7 +110,7 @@ export const SettingsScreen: React.FC = () => {
                 className="text-[11px] font-aether-mono"
                 style={{ color: 'var(--aether-on-surface-disabled)' }}
               >
-                Aether OS 2.4
+                v{APP_VERSION}
               </span>
             </header>
 

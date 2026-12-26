@@ -197,7 +197,11 @@ export const WallpaperCustomizerPane: React.FC<{ onBack: () => void }> = ({ onBa
                 09:41
               </div>
               <div className="text-[12px] text-[#9CA3AF] mt-1">
-                Wednesday, 26 December
+                {new Date().toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                })}
               </div>
             </div>
           </div>

@@ -109,8 +109,8 @@ export function resolveAetherNow(params: {
         state: 'WORKING',
         label: 'Working',
         primaryText: params.focusTimerActive
-          ? `Focus active (${mm}:${ss}) · Next: 14:00 Sync`
-          : 'Focus ready · Next: 14:00 Sync',
+          ? `Focus active (${mm}:${ss})`
+          : 'Focus session ready',
         showMediaControls: false,
         hidden: false,
       };
@@ -119,7 +119,7 @@ export function resolveAetherNow(params: {
       return {
         state: 'TRAVEL',
         label: 'Travel',
-        primaryText: `Home via 101 N · 12 min ETA${params.batteryPercent !== null ? ` · ${params.batteryPercent}%` : ''}`,
+        primaryText: `Travel profile active${params.batteryPercent !== null ? ` · ${params.batteryPercent}%` : ''}`,
         showMediaControls: false,
         hidden: false,
       };
@@ -127,7 +127,7 @@ export function resolveAetherNow(params: {
       return {
         state: 'MEDIA',
         label: 'Media',
-        primaryText: 'Says — Nils Frahm · 02:41',
+        primaryText: params.mediaPlaying ? 'Playback active' : 'No active media',
         showMediaControls: true,
         hidden: false,
       };
@@ -135,19 +135,21 @@ export function resolveAetherNow(params: {
       return {
         state: 'BATTERY',
         label: 'Battery',
-        primaryText: params.batteryCharging
-          ? `Charging · ${params.batteryPercent ?? 100}%`
-          : `${params.batteryPercent ?? 18}% battery remaining`,
+        primaryText:
+          params.batteryPercent === null
+            ? 'Battery status unavailable'
+            : params.batteryCharging
+              ? `Charging · ${params.batteryPercent}%`
+              : `${params.batteryPercent}% battery remaining`,
         showMediaControls: false,
         hidden: false,
       };
     case 'MORNING':
     default: {
-      const prefix = params.weatherText ? `${params.weatherText} · ` : '';
       return {
         state: 'MORNING',
-        label: 'Morning',
-        primaryText: `${prefix}Design Review at 10:30`,
+        label: 'Now',
+        primaryText: params.weatherText ? `${params.weatherText}` : 'Calm day · No alerts',
         showMediaControls: false,
         hidden: false,
       };

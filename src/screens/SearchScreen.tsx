@@ -449,7 +449,9 @@ export const SearchScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                showToast(`Web query prepared: "${query.trim()}"`);
+                const q = query.trim();
+                navigator.clipboard?.writeText(q).catch(() => {});
+                showToast(`Copied "${q}" for web search`);
               }}
               className="w-full flex items-center justify-between py-3 border-t text-[13px] cursor-pointer hover:opacity-85"
               style={{
@@ -459,7 +461,7 @@ export const SearchScreen: React.FC = () => {
             >
               <span className="flex items-center gap-2.5 truncate">
                 <Globe size={14} style={{ color: 'var(--aether-accent)' }} />
-                <span>Search web for “{query.trim()}”</span>
+                <span>Copy query “{query.trim()}” for web search</span>
               </span>
               <ArrowUpRight size={14} />
             </button>

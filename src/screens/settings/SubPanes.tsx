@@ -179,33 +179,33 @@ export const VisualEffectsPane: React.FC<{ onBack: () => void }> = ({ onBack }) 
   }> = [
     {
       key: 'ambientBackgroundEffectsEnabled',
-      title: 'Ambient aurora drift',
-      subtitle: 'Subtle layered radial glow behind Home and Drawer surfaces.',
+      title: 'Ambient depth layering',
+      subtitle: 'Subtle background tone separation behind Home and Drawer.',
     },
     {
       key: 'starParticlesEnabled',
-      title: 'Floating star particles',
-      subtitle: 'Sparse drifting micro-stars over dark aurora wallpapers.',
+      title: 'Subtle background grain',
+      subtitle: 'Optional minimal texture over solid dark surfaces.',
     },
     {
       key: 'twinkleEnabled',
-      title: 'Star twinkle animation',
-      subtitle: 'Gentle opacity pulse for ambient background stars.',
+      title: 'Soft luminance shift',
+      subtitle: 'Gentle opacity variation for optional background texture.',
     },
     {
       key: 'glowEffectsEnabled',
-      title: 'Aurora glow accents',
-      subtitle: 'Soft luminous halos on clock colons, active rails, and pills.',
+      title: 'Focus ring highlights',
+      subtitle: 'Subtle accent outline on active controls and rails.',
     },
     {
       key: 'clockAnimationsEnabled',
-      title: 'Clock colon pulse',
-      subtitle: 'Breathing rhythm between hours and minutes on Home.',
+      title: 'Clock colon rhythm',
+      subtitle: 'Subtle minute tick pulse between hours and minutes.',
     },
     {
       key: 'listAnimationsEnabled',
       title: 'List & transition motion',
-      subtitle: 'Subtle entrance fades when switching launcher screens.',
+      subtitle: 'Crisp entrance transitions when switching launcher screens.',
     },
   ];
 

@@ -1,37 +1,48 @@
-# Gradle
-.gradle/
-build/
-**/build/
-local.properties
-*.iml
-.idea/
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
-*.ap_
-*.dex
-*.class
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
 
-# Signing / Secrets (never commit!)
+# Production build outputs
+dist/
+dist-ssr/
+coverage/
+
+# Environment variables & secrets (never commit!)
+.env
+.env.*
+!.env.example
+*.local
 *.jks
 *.keystore
 signing.properties
 keystore.properties
 google-services.json
 
-# OS / Temp
+# AI Studio / Playwright / IDE / Temp
+.aistudio/
+.playwright-cli/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*.log
+*.tmp
 .DS_Store
 Thumbs.db
 desktop.ini
-*.log
-*.tmp
-/hs_err_pid*
 
-# Profiler / Macrobenchmark outputs
-**/benchmark-output/
-*.perfetto-trace
-*.hprof
-
-# Generated baseline profiles are committed ONLY in app/src/main/baselineProfiles when verified
+# Legacy Android / Gradle build outputs
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.dex
+*.class

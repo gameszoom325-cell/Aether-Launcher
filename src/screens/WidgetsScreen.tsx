@@ -361,14 +361,18 @@ export const WidgetsScreen: React.FC = () => {
                             style={{ color: 'var(--aether-accent)' }}
                           />
                           <span className="font-aether-mono text-[18px]">
-                            {batteryPercent !== null ? `${batteryPercent}%` : '88%'}
+                            {batteryPercent !== null ? `${batteryPercent}%` : '—'}
                           </span>
                         </div>
                         <span
                           className="text-[11px] font-aether-mono"
                           style={{ color: 'var(--aether-on-surface-variant)' }}
                         >
-                          {batteryCharging ? 'Charging' : activeProfile.name}
+                          {batteryCharging
+                            ? 'Charging'
+                            : batteryPercent !== null
+                              ? activeProfile.name
+                              : 'No OS Battery API'}
                         </span>
                       </div>
                     )}
@@ -377,12 +381,12 @@ export const WidgetsScreen: React.FC = () => {
                       <div className="flex items-center gap-2.5">
                         <Calendar size={15} style={{ color: 'var(--aether-accent)' }} />
                         <div className="min-w-0">
-                          <div className="text-[13px] truncate">Design Review</div>
+                          <div className="text-[13px] truncate">No calendar connected</div>
                           <div
                             className="text-[11px] font-aether-mono"
                             style={{ color: 'var(--aether-on-surface-variant)' }}
                           >
-                            10:30 – 11:15 · Today
+                            Local calendar access required
                           </div>
                         </div>
                       </div>
