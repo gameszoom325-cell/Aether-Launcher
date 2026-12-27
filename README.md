@@ -3,24 +3,23 @@
 Calm, one-handed, open-source Android launcher engineered for **fast startup**, **low RAM usage**, **smooth 60–120Hz scrolling**, **deep personalization**, and **zero tracking**.
 
 > [!NOTE]
-> **Status:** **`v2.0.0` — Swiss OLED Editorial Revamp** (`versionCode = 5`, `app.aether.launcher`).
+> **Status:** **`v2.1.0` — Minimal Monochrome, Appearance Studio & Battery Overhaul** (`versionCode = 6`, `app.aether.launcher`).
 > Supports **Android 10+ (`minSdk = 29`)** through **`targetSdk = 36` / `compileSdk = 37.1`**.
 
 ---
 
 ## Key Features
 
-- **Swiss OLED Editorial Design System** — True deep obsidian OLED dark (`#08090B`) & crisp Swiss paper light (`#FAFAFA`), subtle 1 px structural hairlines (`#22252A` / `#E4E4E7`), single surgical Cobalt accent (`#2563EB`), zero unnecessary glowing cards or gradients, and **29 unified 1.75 px Lucide-style stroke vector icons**.
-- **One-Handed Home Screen** — Configurable hero clock (`Inline`, `Stacked`, `Minimal`), adjustable clock size (`75%–140%`), date display formats (`Short`, `Full`, `Numeric`, `Hidden`), `List` or `3–5` column `Grid` layouts, adjustable icon size/spacing, label visibility, custom icon labels, optional compact widget strip (`Hidden`, `Above Apps`, `Bottom Bar`), and drag-to-reorder favorites.
-- **Alphabet-Rail App Drawer** — Fast `List` or `3–5` column `Grid`, sort modes (`A–Z`, `Recently Used`, `Recent`, `Custom`, `Z–A`), offline app categorization, adjustable label scale & section spacing, optional Recent & Favorites sections, wave-magnified A–Z touch rail with haptic ticks, floating letter indicator, Hidden Apps Vault, and multi-profile / Work Profile support via `LauncherApps`.
-- **Instant In-Memory Search** — Unicode-normalized fuzzy ranking (ASCII fast path, zero SQLite per keystroke), pure-Kotlin Quick Calc, local recent search history (max 8), and Settings shortcuts.
-- **Folders & App Management** — Bottom-anchored folder sheet with create, rename, delete, add/remove, **drag-and-drop app reordering inside folders**, customizable folder appearance (`Squircle`, `Pill`, `Minimal`), real folder icon previews (`2×2 Grid`, `Stack`, `Letter`), plus an upgraded **App Management** screen with real icons, search filter, Favorites reordering, custom Order tab, App Info & Uninstall shortcuts.
-- **Real Android Icon Pack Support** — Detects installed ADW, Nova, Apex, and Lawnchair compatible icon packs via `appfilter.xml`, shows live icon previews, applies packs globally, supports **individual per-app icon overrides**, and offers one-tap reset to defaults.
-- **Fonts & Typography Studio** — **Browse / Installed / Custom** tabs with **21 bundled SIL OFL 1.1 / ITF-FFL fonts** (including `Bebas Neue`, `Caveat`, `Corinthia`, `Edu VIC WA NT Hand`, `Lobster Two`, `Playwrite NZ Guides`, and `Smooch Sans`), 12 on-demand downloadable Google Fonts with progress & retry, custom `.TTF`/`.OTF` importing via `OpenDocument`, rename dialog, active-font delete guard, global or clock-only scope, and a 6-element live preview modal.
-- **Wallpapers & Appearance Gallery** — **Pure OLED** default preset, **My Wallpapers** library (`360 px` cached JPEG thumbnails + legacy migration), **Recent Wallpapers**, separate **Home Screen** & **App Drawer** configs, native Android **Photo Picker** (JPG, JPEG, PNG, WebP — **zero storage permissions**), full-screen preview with **Apply to Home / Drawer / Both**, `Center Crop`/`Fit`/`Fill Width`, pinch-to-zoom & drag-to-pan, double-tap center, `Dim`/`Blur` (GPU `Modifier.blur` on Android 12+)/`Opacity`/overlay tint sliders, and automatic vibrancy-weighted HSV accent color extraction.
-- **Themes & Visual Effects** — Obsidian OLED (Dark) & Swiss Paper (Light) themes with `Cobalt`, `Sky`, `Graphite`, and `Emerald` accents, **Match wallpaper colors**, and independent toggleable effects (star particles, twinkling, glow halos, clock animations, list animations, ambient wash — all off by default except clock/list motion).
-- **Gestures, Motion & Accessibility** — Dedicated **Gestures** studio with 8 triggers (`Swipe up`, `Swipe down`, `Swipe left`, `Swipe right`, `Double tap`, `Pinch in`, `Long press`, `Two-finger tap`), 32 dp top/bottom and 36 dp left/right edge guards, `AnimationIntensity` synced to OS `ANIMATOR_DURATION_SCALE`, TalkBack `customActions`, 48 dp minimum touch targets, and unified haptics.
-- **Safe Backup & Restore** — Versioned local JSON snapshots via Android SAF covering settings, fonts, icon packs/overrides, custom labels, home layout, folders, gestures, and wallpaper preferences. Validates bounds/NaN safely and **always requires user confirmation** before overwriting existing settings.
+- **Minimal Monochrome Design System** — Pure black (`#000000`) OLED dark & pure white (`#FFFFFF`) light themes, subtle 1 px structural hairlines (`#262626` / `#E5E5E5`), high-contrast monochrome tones (`Monochrome`, `Ash`, `Graphite`, `Slate`), zero idle infinite animation loops, and **29 unified 1.75 px stroke vector icons**.
+- **Manually Customizable Home Screen** — Clean fresh-install state (never auto-populated), explicit **`Edit Home Screen`** mode (`Add App`, `Done`, drag-and-drop + `↑`/`↓` reorder + `✕` remove without uninstalling), searchable **`Add to Home`** sheet toggling all non-hidden apps, configurable hero clock (`Inline`, `Stacked`, `Minimal`), date formats, optional widget strip, and `List` or `3–5` column `Grid` layout.
+- **Unified Appearance Studio** — Live preview (`Home` / `Drawer` / `Both`), **7 genuinely distinct icon styles** (`Default Android`, `Monochrome`, `Outline`, `Filled`, `Geometric` monogram tiles, `Line-Art` Sobel contours, `Adaptive`), **4 icon shapes** (`Squircle`, `Rounded`, `Circle`, `Sharp`), independent **Font Roles** (`Global`, `Clock`, `Headings`, `UI Text`), `Regular` / `Medium` / `SemiBold` / `Bold` weights, draft-buffered size/spacing sliders, and one-tap **Reset to Default**.
+- **Alphabet-Rail App Drawer & Instant Search** — Fast `List` or `3–5` column `Grid`, sort modes (`A–Z`, `Recently Used`, `Recent`, `Custom`, `Z–A`), offline categorization, wave-magnified A–Z rail with cancelled stale scroll jobs, Hidden Apps Vault, multi-profile support via `LauncherApps`, Unicode-normalized fuzzy search, and Quick Calc.
+- **Fonts & Typography Studio** — **22 built-in / system fonts** (including `Roboto`, `Plus Jakarta Sans`, `Outfit`, `Space Grotesk`, `Satoshi`, `JetBrains Mono`), **17 on-demand SIL OFL 1.1 Google Fonts** (including `Inter`, `Manrope`, `Montserrat`, `Poppins`, `DM Sans`, `Urbanist`, `IBM Plex Sans`, `IBM Plex Mono`, `Space Mono`), custom `.TTF`/`.OTF` importing via `OpenDocument`, and HTTPS-enforced download validation.
+- **Reliable Wallpapers & Gallery** — **Pure Black / White** default, single-read Photo Picker URI staging + `ImageDecoder` (API 29+) with `BitmapFactory` + EXIF fallback, **My Wallpapers** library (`360 px` cached thumbnails), separate Home & Drawer configs, full-screen preview with **`Apply Wallpaper`**, crop/zoom/pan, **off-thread pre-blurred static gallery wallpapers** (no per-frame GPU blur), dimming, opacity, and safe `rememberSaveable` state across picker recreation.
+- **Real Android Icon Pack Support & Overrides** — Detects ADW, Nova, Apex, and Lawnchair icon packs via `appfilter.xml`, live previews, per-app overrides, and one-tap restore defaults.
+- **Gestures, Motion & Accessibility** — 8 configurable Home gestures with edge guards (`72 dp` top / `88 dp` bottom / `36 dp` side), `AnimationIntensity` synced to OS `ANIMATOR_DURATION_SCALE`, TalkBack `customActions`, 48 dp touch targets, and unified haptics.
+- **Battery-First Architecture** — Zero foreground services, zero `WorkManager`/`AlarmManager`/`WakeLock`/polling, zero third-party analytics/ad SDKs, 350 ms coalesced notification listener IPC, 200 ms batched package sync transactions, signature-guarded search index rebuilds, memoized DataStore parsing, draft-buffered sliders, bounded LRU caches, and `onTrimMemory` cleanup.
+- **Safe Backup & Restore** — Versioned local JSON snapshots via Android SAF with safe validation and confirmation before overwriting existing settings.
 
 ---
 
@@ -32,7 +31,7 @@ Calm, one-handed, open-source Android launcher engineered for **fast startup**, 
 | `INTERNET` | Declared **strictly** for user-initiated HTTPS downloads of Google Fonts / OFL typefaces (zero telemetry, zero tracking, zero background traffic) |
 | `BIND_NOTIFICATION_LISTENER_SERVICE` | Optional user-granted service for in-memory notification dots only (never persisted) |
 
-**Zero storage permissions** (wallpapers use Android Photo Picker / SAF; custom fonts and backups use Android `OpenDocument` / `CreateDocument`).
+**Zero storage permissions** (wallpapers use Android Photo Picker / SAF; custom fonts and backups use Android `OpenDocument` / `CreateDocument`). See [Privacy Policy](docs/privacy-policy.md) and [Play Store Compliance](docs/play-store-compliance.md).
 
 ---
 
@@ -50,7 +49,7 @@ Calm, one-handed, open-source Android launcher engineered for **fast startup**, 
 
 ## Installation
 
-1. Download the latest release APK (`Aether-Launcher-v2.0.0-release.apk` or unsigned release / debug APK) from the [GitHub Releases](https://github.com/gameszoom325-cell/Aether-Launcher/releases) page.
+1. Download the latest release APK (`Aether-Launcher-v2.1.0-release.apk` or unsigned release / debug APK) from the [GitHub Releases](https://github.com/gameszoom325-cell/Aether-Launcher/releases) page.
 2. Install on **Android 10+ (API 29+)**.
 3. Open **Aether** → follow the onboarding prompt to set **Aether** as your default home app (`ROLE_HOME`).
 4. Optionally verify integrity using the attached `SHA256SUMS.txt`.
@@ -79,7 +78,7 @@ See [docs/build.md](docs/build.md) for SDK setup and release signing instruction
 
 ## Version & Compatibility
 
-- **Current Version:** `2.0.0` (`versionCode = 5`)
+- **Current Version:** `2.1.0` (`versionCode = 6`)
 - **Application ID:** `app.aether.launcher`
 - **Minimum Android:** Android 10 (API 29)
 - **Target / Compile SDK:** `targetSdk = 36`, `compileSdk = 37` (`minorApiLevel = 1`)
@@ -89,10 +88,10 @@ See [docs/build.md](docs/build.md) for SDK setup and release signing instruction
 
 ## Known Limitations
 
-- **Hardware live wallpaper blur:** Uses Compose `Modifier.blur`, supported natively on **Android 12+ (API 31+)**; gracefully becomes a no-op on Android 10–11.
-- **Quick Settings expansion:** Uses `StatusBarManager.expandSettingsPanel` where permitted by the OS/OEM, falling back safely to the notification shade.
+- **Notification shade / Quick Settings gestures:** Restricted hidden `StatusBarManager` (`@PrivateApi`) reflection was removed for Android compatibility and Google Play compliance; gestures display a brief hint to swipe down from the system status bar.
+- **Non-gallery live wallpaper blur:** Static gallery wallpapers are pre-blurred off-thread on all Android versions; optional procedural preset blur uses Compose `Modifier.blur` (Android 12+ / API 31+).
 - **Unsigned CI/local release builds:** Configure `AETHER_KEYSTORE_BASE64`, `AETHER_KEYSTORE_PASSWORD`, `AETHER_KEY_ALIAS`, and `AETHER_KEY_PASSWORD` secrets in GitHub Actions (or local `keystore.properties`) to produce signed APKs/AABs.
-- **Physical device QA:** Release artifacts are verified via automated JVM unit tests, Android lint, R8 release compilation, and `aapt2` inspection; on-device manual verification is recommended on target hardware before broad distribution.
+- **Physical device QA:** Automated verification covers JVM unit tests, Android lint, and R8 release compilation/packaging; live CPU, RAM, frame-pacing, thermal, and battery profiling should be confirmed on target Android hardware using `adb dumpsys`.
 
 ---
 
@@ -100,10 +99,12 @@ See [docs/build.md](docs/build.md) for SDK setup and release signing instruction
 
 - [Architecture](docs/architecture.md)
 - [Performance & Profiling Notes](docs/performance.md)
+- [Privacy Policy](docs/privacy-policy.md)
+- [Play Store Compliance](docs/play-store-compliance.md)
 - [Build & Release Guide](docs/build.md)
 - [Changelog](CHANGELOG.md)
+- [Release Notes (v2.1.0)](docs/release-notes/v2.1.0.md)
 - [Release Notes (v2.0.0)](docs/release-notes/v2.0.0.md)
-- [Release Notes (v1.0.0)](docs/release-notes/v1.0.0.md)
 - [Contributing Guide](CONTRIBUTING.md)
 
 ## License

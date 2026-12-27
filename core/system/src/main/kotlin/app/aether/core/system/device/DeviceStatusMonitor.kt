@@ -1,6 +1,5 @@
 package app.aether.core.system.device
 
-import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -79,30 +78,15 @@ class DeviceStatusMonitor @Inject constructor(
     }
 
     /**
-     * Expands the Android notification shade on user swipe-down gesture.
+     * Previously used hidden `android.app.StatusBarManager` reflection (`@PrivateApi`), which is
+     * restricted on modern Android and flagged by Google Play static checks. Returns false so
+     * callers can gracefully inform the user to swipe down from the system status bar.
      */
-    @SuppressLint("WrongConstant", "PrivateApi")
-    fun expandNotificationShade() {
-        runCatching {
-            val service = context.getSystemService("statusbar") ?: return
-            val cls = Class.forName("android.app.StatusBarManager")
-            val method = cls.getMethod("expandNotificationsPanel")
-            method.invoke(service)
-        }
-    }
+    fun expandNotificationShade(): Boolean = false
 
     /**
-     * Expands Android Quick Settings where permitted, falling back to notifications.
+     * Returns false without invoking restricted non-SDK `StatusBarManager` reflection or
+     * requesting sensitive `AccessibilityService` privileges.
      */
-    @SuppressLint("WrongConstant", "PrivateApi")
-    fun expandQuickSettings() {
-        val opened = runCatching {
-            val service = context.getSystemService("statusbar") ?: return@runCatching false
-            val cls = Class.forName("android.app.StatusBarManager")
-            val method = cls.getMethod("expandSettingsPanel")
-            method.invoke(service)
-            true
-        }.getOrDefault(false)
-        if (!opened) expandNotificationShade()
-    }
+    fun expandQuickSettings(): Boolean = false
 }

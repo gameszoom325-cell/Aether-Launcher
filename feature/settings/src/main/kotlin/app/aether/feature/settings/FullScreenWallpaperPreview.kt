@@ -147,11 +147,11 @@ internal fun FullScreenWallpaperPreview(
     }
     val isDarkBackdrop = rememberEffectiveDarkBackdrop(toneOption, isDarkTheme)
 
-    val primaryInk = if (isDarkBackdrop) Color(0xFFF4F7FF) else Color(0xFF0B1229)
-    val secondaryInk = if (isDarkBackdrop) Color(0xFFC4B5FD) else Color(0xFF42517A)
+    val primaryInk = if (isDarkBackdrop) Color(0xFFFFFFFF) else Color(0xFF0A0A0A)
+    val secondaryInk = if (isDarkBackdrop) Color(0xFFA3A3A3) else Color(0xFF525252)
     val labelShadow = if (prefs.textShadowEnabled && session.wallpaperId != WallpaperPresets.SOLID) {
         Shadow(
-            color = if (isDarkBackdrop) Color(0xFF02040E).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.72f),
+            color = if (isDarkBackdrop) Color(0xFF000000).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.72f),
             offset = Offset(0f, 1.5f),
             blurRadius = 10f,
         )
@@ -296,8 +296,8 @@ internal fun FullScreenWallpaperPreview(
                                     .size(28.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isDarkBackdrop) Color(0xFFE0E7FF).copy(alpha = 0.16f)
-                                        else Color(0xFF132A54).copy(alpha = 0.12f),
+                                        if (isDarkBackdrop) Color.White.copy(alpha = 0.16f)
+                                        else Color.Black.copy(alpha = 0.10f),
                                     ),
                             )
                             Text(
@@ -315,7 +315,7 @@ internal fun FullScreenWallpaperPreview(
             }
         }
 
-        // Bottom floating adjustment sheet — gradient scrim only, zero card box borders!
+        // Bottom floating adjustment sheet — pure monochrome scrim
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -323,8 +323,8 @@ internal fun FullScreenWallpaperPreview(
                 .background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.18f to Color(0xFF040814).copy(alpha = 0.68f),
-                        1f to Color(0xFF040814).copy(alpha = 0.96f),
+                        0.18f to Color(0xFF000000).copy(alpha = 0.72f),
+                        1f to Color(0xFF000000).copy(alpha = 0.96f),
                     ),
                 )
                 .safeDrawingPadding()
@@ -351,7 +351,7 @@ internal fun FullScreenWallpaperPreview(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 fontSize = 13.sp,
                             ),
-                            color = if (active) AetherThemeTokens.colors.cyan else Color.White.copy(alpha = 0.54f),
+                            color = if (active) Color.White else Color.White.copy(alpha = 0.50f),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable(role = Role.Tab) { applyTarget = tgt }
@@ -383,7 +383,7 @@ internal fun FullScreenWallpaperPreview(
                                 .height(2.dp)
                                 .width(if (selected) 32.dp else 0.dp)
                                 .clip(CircleShape)
-                                .background(AetherThemeTokens.colors.accentBrush),
+                                .background(Color.White),
                         )
                     }
                 }
@@ -406,7 +406,7 @@ internal fun FullScreenWallpaperPreview(
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                 ),
-                                color = if (active) AetherThemeTokens.colors.cyan else Color.White.copy(alpha = 0.55f),
+                                color = if (active) Color.White else Color.White.copy(alpha = 0.50f),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable(role = Role.Tab) { scaleMode = mode }
@@ -461,7 +461,7 @@ internal fun FullScreenWallpaperPreview(
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     ),
-                                    color = if (active) AetherThemeTokens.colors.lavender else Color.White.copy(alpha = 0.50f),
+                                    color = if (active) Color.White else Color.White.copy(alpha = 0.50f),
                                     modifier = Modifier
                                         .clip(CircleShape)
                                         .clickable(role = Role.Tab) { scrimTone = tone }
@@ -495,11 +495,11 @@ internal fun FullScreenWallpaperPreview(
                 }
             }
 
-            // Footer action buttons: Cancel / Reset / Apply
+            // Footer action buttons: Cancel / Reset / Apply Wallpaper
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -510,13 +510,13 @@ internal fun FullScreenWallpaperPreview(
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(enabled = !session.isBusy, role = Role.Button, onClick = onCancel)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
 
                 Text(
                     text = "Reset",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
-                    color = Color(0xFFC4B5FD),
+                    color = Color(0xFFA3A3A3),
                     modifier = Modifier
                         .clip(CircleShape)
                         .clickable(enabled = !session.isBusy, role = Role.Button) {
@@ -524,18 +524,18 @@ internal fun FullScreenWallpaperPreview(
                             zoom = 1.0f
                             offsetX = 0f
                             offsetY = 0f
-                            scrimAlpha = if (previewingDrawer) 0.42f else 0.15f
+                            scrimAlpha = if (previewingDrawer) 0.35f else 0.0f
                             scrimTone = WallpaperScrimTone.AUTO
                             blurDp = 0f
                             opacity = 1.0f
                         }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
                 )
 
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(AetherThemeTokens.colors.accentBrush)
+                        .background(Color.White)
                         .clickable(enabled = !session.isBusy, role = Role.Button) {
                             onApply(
                                 applyTarget,
@@ -551,15 +551,15 @@ internal fun FullScreenWallpaperPreview(
                                 prefs.textShadowEnabled,
                             )
                         }
-                        .padding(horizontal = 24.dp, vertical = 10.dp),
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
                     Text(
-                        text = if (session.isBusy) "Saving…" else "Apply",
+                        text = if (session.isBusy) "Saving…" else "Apply Wallpaper",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                         ),
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.Black,
                     )
                 }
             }
@@ -592,15 +592,15 @@ private fun PreviewSliderRow(
             valueRange = range,
             modifier = Modifier.weight(1f),
             colors = SliderDefaults.colors(
-                thumbColor = AetherThemeTokens.colors.cyan,
-                activeTrackColor = AetherThemeTokens.colors.accent,
-                inactiveTrackColor = Color.White.copy(alpha = 0.22f),
+                thumbColor = Color.White,
+                activeTrackColor = Color.White,
+                inactiveTrackColor = Color.White.copy(alpha = 0.24f),
             ),
         )
         Text(
             text = displayValue,
             style = AetherThemeTokens.extraTypography.monoSmall,
-            color = AetherThemeTokens.colors.cyan,
+            color = Color.White,
             modifier = Modifier.width(42.dp),
         )
     }

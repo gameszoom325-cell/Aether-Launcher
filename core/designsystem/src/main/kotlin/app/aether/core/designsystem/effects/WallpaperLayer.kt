@@ -1,5 +1,6 @@
 package app.aether.core.designsystem.effects
 
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,7 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
@@ -21,13 +26,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.aether.core.designsystem.R as DsR
 import app.aether.core.designsystem.theme.AetherColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Immutable
 enum class WallpaperScaleOption { CROP, FIT, FILL_WIDTH }
@@ -63,9 +73,91 @@ fun rememberEffectiveDarkBackdrop(
 }
 
 /**
+ * Downscaled 2-pass separable box blur for static gallery wallpapers.
+ * Processes ~1/64th of the screen pixels ONCE off the main thread so scrolling
+ * the App Drawer or animating sheets over a blurred wallpaper pays ZERO per-frame
+ * GPU RenderEffect Gaussian blur cost.
+ */
+private fun computeFastPreBlurredBitmap(source: ImageBitmap, blurBucket: Int): ImageBitmap? {
+    return runCatching {
+        val androidSrc = source.asAndroidBitmap()
+        if (androidSrc.isRecycled || androidSrc.width <= 0 || androidSrc.height <= 0) return null
+        val targetLongest = 220f
+        val scale = (targetLongest / max(androidSrc.width, androidSrc.height).toFloat()).coerceAtMost(0.5f)
+        val w = (androidSrc.width * scale).roundToInt().coerceAtLeast(16)
+        val h = (androidSrc.height * scale).roundToInt().coerceAtLeast(16)
+        val small = Bitmap.createScaledBitmap(androidSrc, w, h, true)
+        val mutable = if (small.isMutable && small.config == Bitmap.Config.ARGB_8888) {
+            small
+        } else {
+            small.copy(Bitmap.Config.ARGB_8888, true).also { if (small !== androidSrc) small.recycle() }
+        }
+        val radius = blurBucket.coerceIn(1, 10)
+        val pixels = IntArray(w * h)
+        val temp = IntArray(w * h)
+        mutable.getPixels(pixels, 0, w, 0, 0, w, h)
+        // Two fast separable horizontal+vertical box passes approximate a smooth Gaussian blur.
+        repeat(2) {
+            boxBlurHorizontal(pixels, temp, w, h, radius)
+            boxBlurVertical(temp, pixels, w, h, radius)
+        }
+        mutable.setPixels(pixels, 0, w, 0, 0, w, h)
+        mutable.asImageBitmap()
+    }.getOrNull()
+}
+
+private fun boxBlurHorizontal(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
+    val div = radius * 2 + 1
+    for (y in 0 until h) {
+        val row = y * w
+        var rSum = 0
+        var gSum = 0
+        var bSum = 0
+        for (i in -radius..radius) {
+            val px = src[row + i.coerceIn(0, w - 1)]
+            rSum += (px ushr 16) and 0xFF
+            gSum += (px ushr 8) and 0xFF
+            bSum += px and 0xFF
+        }
+        for (x in 0 until w) {
+            dst[row + x] = (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+            val addPx = src[row + (x + radius + 1).coerceAtMost(w - 1)]
+            val remPx = src[row + (x - radius).coerceAtLeast(0)]
+            rSum += ((addPx ushr 16) and 0xFF) - ((remPx ushr 16) and 0xFF)
+            gSum += ((addPx ushr 8) and 0xFF) - ((remPx ushr 8) and 0xFF)
+            bSum += (addPx and 0xFF) - (remPx and 0xFF)
+        }
+    }
+}
+
+private fun boxBlurVertical(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int) {
+    val div = radius * 2 + 1
+    for (x in 0 until w) {
+        var rSum = 0
+        var gSum = 0
+        var bSum = 0
+        for (i in -radius..radius) {
+            val px = src[i.coerceIn(0, h - 1) * w + x]
+            rSum += (px ushr 16) and 0xFF
+            gSum += (px ushr 8) and 0xFF
+            bSum += px and 0xFF
+        }
+        for (y in 0 until h) {
+            dst[y * w + x] = (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+            val addPx = src[(y + radius + 1).coerceAtMost(h - 1) * w + x]
+            val remPx = src[(y - radius).coerceAtLeast(0) * w + x]
+            rSum += ((addPx ushr 16) and 0xFF) - ((remPx ushr 16) and 0xFF)
+            gSum += ((addPx ushr 8) and 0xFF) - ((remPx ushr 8) and 0xFF)
+            bSum += (addPx and 0xFF) - (remPx and 0xFF)
+        }
+    }
+}
+
+/**
  * High-performance independent wallpaper layer.
- * Uses drawWithCache for all procedural Aurora gradients and vignettes so
- * onDraw performs ZERO allocations per frame (60–120 FPS safe).
+ * Uses drawWithCache for all procedural gradients and vignettes, skips redundant
+ * full-screen overdraw & identity graphicsLayers, and pre-blurs static gallery
+ * images once off-thread so scrolling pays zero per-frame GPU blur cost.
  */
 @Composable
 fun WallpaperLayer(
@@ -79,7 +171,7 @@ fun WallpaperLayer(
         ScrimToneOption.AUTO -> isDarkTheme
     }
     val baseBg = if (isDarkTheme) AetherColors.DarkBackground else AetherColors.LightBackground
-    val scrimColor = if (useDarkScrim) Color(0xFF040814) else Color(0xFFF0F4FF)
+    val scrimColor = if (useDarkScrim) Color(0xFF000000) else Color(0xFFFFFFFF)
 
     val contentScale = when (config.scaleMode) {
         WallpaperScaleOption.CROP -> ContentScale.Crop
@@ -93,6 +185,23 @@ fun WallpaperLayer(
     val safeBlur = config.blurDp.coerceIn(0f, 24f)
     val safeOpacity = config.opacity.coerceIn(0.25f, 1.0f)
 
+    // Pre-blur static gallery wallpapers once off the main thread instead of running a
+    // full-resolution GPU RenderEffect Gaussian shader on every scroll/animation frame.
+    val isGalleryWithBitmap = config.wallpaperId == "gallery" && config.customBitmap != null
+    val blurBucket = if (safeBlur > 0.5f) (safeBlur / 2.4f).roundToInt().coerceIn(1, 10) else 0
+    var preBlurredBitmap by remember(config.customBitmap, blurBucket) {
+        mutableStateOf<ImageBitmap?>(null)
+    }
+    LaunchedEffect(isGalleryWithBitmap, config.customBitmap, blurBucket) {
+        preBlurredBitmap = if (isGalleryWithBitmap && blurBucket > 0) {
+            withContext(Dispatchers.Default) {
+                computeFastPreBlurredBitmap(config.customBitmap!!, blurBucket)
+            }
+        } else {
+            null
+        }
+    }
+
     val scaleMode = config.scaleMode
     Box(
         modifier = modifier
@@ -100,7 +209,15 @@ fun WallpaperLayer(
             .clipToBounds()
             .background(baseBg),
     ) {
-        val blurModifier = if (safeBlur > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val needsTransformLayer = safeZoom > 1.001f ||
+            safeOffsetX != 0f ||
+            safeOffsetY != 0f ||
+            safeOpacity < 0.999f
+        // Only apply live GPU Modifier.blur for non-gallery presets (gallery uses pre-blurred bitmap).
+        val useLiveGpuBlur = !isGalleryWithBitmap &&
+            safeBlur > 0.5f &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val blurModifier = if (useLiveGpuBlur) {
             Modifier.blur(radius = safeBlur.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
         } else {
             Modifier
@@ -108,39 +225,39 @@ fun WallpaperLayer(
         val transformModifier = Modifier
             .fillMaxSize()
             .then(blurModifier)
-            .graphicsLayer {
-                val maxTranslationX = (size.width * (safeZoom - 1f) * 0.5f) +
-                    if (scaleMode != WallpaperScaleOption.CROP) size.width * 0.2f else 0f
-                val maxTranslationY = (size.height * (safeZoom - 1f) * 0.5f) +
-                    if (scaleMode != WallpaperScaleOption.CROP) size.height * 0.25f else 0f
-                scaleX = safeZoom
-                scaleY = safeZoom
-                translationX = safeOffsetX * maxTranslationX
-                translationY = safeOffsetY * maxTranslationY
-                alpha = safeOpacity
-            }
+            .then(
+                if (needsTransformLayer) {
+                    Modifier.graphicsLayer {
+                        val maxTranslationX = (size.width * (safeZoom - 1f) * 0.5f) +
+                            if (scaleMode != WallpaperScaleOption.CROP) size.width * 0.2f else 0f
+                        val maxTranslationY = (size.height * (safeZoom - 1f) * 0.5f) +
+                            if (scaleMode != WallpaperScaleOption.CROP) size.height * 0.25f else 0f
+                        scaleX = safeZoom
+                        scaleY = safeZoom
+                        translationX = safeOffsetX * maxTranslationX
+                        translationY = safeOffsetY * maxTranslationY
+                        alpha = safeOpacity
+                    }
+                } else {
+                    Modifier
+                },
+            )
 
         when {
             config.wallpaperId == "solid" -> {
-                Spacer(modifier = Modifier.fillMaxSize().background(baseBg))
-            }
-            config.wallpaperId == "aurora_nebula" -> {
-                AuroraNebulaPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
-            }
-            config.wallpaperId == "midnight_iris" -> {
-                MidnightIrisPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
-            }
-            config.wallpaperId == "electric_horizon" -> {
-                ElectricHorizonPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+                // Outer Box already paints baseBg — zero redundant full-screen overdraw!
             }
             config.wallpaperId == "gallery" && config.customBitmap != null -> {
                 Image(
-                    bitmap = config.customBitmap,
+                    bitmap = if (blurBucket > 0) (preBlurredBitmap ?: config.customBitmap) else config.customBitmap,
                     contentDescription = null,
                     contentScale = contentScale,
                     alignment = Alignment.Center,
                     modifier = transformModifier,
                 )
+            }
+            config.wallpaperId == "gallery" -> {
+                // Outer Box already paints solid monochrome canvas while decoding or if file is missing.
             }
             config.wallpaperId == "obsidian_ridge" -> {
                 Image(
@@ -151,8 +268,17 @@ fun WallpaperLayer(
                     modifier = transformModifier,
                 )
             }
-            else -> {
+            config.wallpaperId == "aurora_nebula" -> {
                 AuroraNebulaPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+            }
+            config.wallpaperId == "midnight_iris" -> {
+                MidnightIrisPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+            }
+            config.wallpaperId == "electric_horizon" -> {
+                ElectricHorizonPreset(isDarkTheme = isDarkTheme, modifier = transformModifier)
+            }
+            else -> {
+                // Outer Box already paints baseBg.
             }
         }
 

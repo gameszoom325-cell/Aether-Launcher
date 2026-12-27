@@ -131,36 +131,13 @@ class AppCatalogRepository @Inject constructor(
         }
     }
 
-    suspend fun seedInitialFavoritesIfNeeded() {
-        withContext(Dispatchers.IO) {
-            val existing = appEntryDao.getAllSnapshot()
-            if (existing.isEmpty() || existing.any { it.isPinnedHome }) return@withContext
-            val preferredKeywords = listOf(
-                "messages", "messaging", "phone", "dialer", "chrome", "browser",
-                "camera", "gmail", "mail", "photos", "files", "settings", "clock",
-            )
-            val chosen = mutableListOf<String>()
-            val nonHidden = existing.filter { !it.isHidden && it.packageName != "app.aether.launcher" && !it.packageName.startsWith("app.aether.launcher.") }
-            for (kw in preferredKeywords) {
-                if (chosen.size >= 7) break
-                val match = nonHidden.firstOrNull { app ->
-                    app.key !in chosen && (app.normalizedLabel.contains(kw) || app.packageName.contains(kw))
-                }
-                if (match != null) chosen.add(match.key)
-            }
-            if (chosen.size < 6) {
-                for (app in nonHidden.sortedBy { it.normalizedLabel }) {
-                    if (chosen.size >= 6) break
-                    if (app.key !in chosen) chosen.add(app.key)
-                }
-            }
-            database.withTransaction {
-                chosen.forEachIndexed { idx, key ->
-                    appEntryDao.updateHomePin(key, pinned = true, rank = idx)
-                }
-            }
-        }
-    }
+    /**
+     * Intentionally a no-op: Aether never auto-populates the Home screen with installed apps.
+     * Users manually add, arrange, and remove Home shortcuts via Edit Home Screen / Add App,
+     * while all installed apps remain accessible in the App Drawer.
+     * Existing user-pinned Home layouts persisted in Room are always preserved.
+     */
+    suspend fun seedInitialFavoritesIfNeeded() = Unit
 
     /**
      * Starts observing Room cache, performs one initial delta reconciliation against
@@ -171,12 +148,29 @@ class AppCatalogRepository @Inject constructor(
 
         discoverySource.startListening()
 
-        // Keep pre-tokenized in-memory search index aligned with Room updates.
+        // Keep pre-tokenized in-memory search index aligned with Room updates,
+        // skipping full rebuilds when only pin/rank flags changed (drag, pin, reorder).
         appScope.launch(Dispatchers.Default) {
-            appEntryDao.observeAll().collect { rows ->
-                val models = rows.map { it.toModel() }
-                _searchIndex.value = searchEngine.buildIndex(models)
-            }
+            var lastSearchSignature = 0
+            var hasBuiltOnce = false
+            appEntryDao.observeAll()
+                .distinctUntilChanged()
+                .collect { rows ->
+                    _indexedCount.value = rows.size
+                    var sig = rows.size
+                    for (r in rows) {
+                        sig = 31 * sig + r.key.hashCode()
+                        sig = 31 * sig + (r.customLabel ?: r.label).hashCode()
+                        sig = 31 * sig + r.packageName.hashCode()
+                        sig = 31 * sig + if (r.isHidden) 1231 else 1237
+                    }
+                    if (!hasBuiltOnce || sig != lastSearchSignature) {
+                        lastSearchSignature = sig
+                        hasBuiltOnce = true
+                        val models = rows.map { it.toModel() }
+                        _searchIndex.value = searchEngine.buildIndex(models)
+                    }
+                }
         }
 
         // Hydrate launch history stats once off the main thread.
@@ -186,10 +180,31 @@ class AppCatalogRepository @Inject constructor(
             seedInitialFavoritesIfNeeded()
         }
 
-        // Handle incremental package add/remove/update callbacks (zero full rescans!).
+        // Coalesce burst package add/remove/update callbacks (e.g., Play Store updating 20 apps)
+        // into one Room snapshot read and one transaction instead of 20 separate commits.
         appScope.launch(Dispatchers.IO) {
-            discoverySource.packageChanges.collect { event ->
-                handlePackageEvent(event)
+            val batch = ArrayList<PackageChangeEvent>(16)
+            val queue = kotlinx.coroutines.channels.Channel<PackageChangeEvent>(
+                capacity = kotlinx.coroutines.channels.Channel.UNLIMITED,
+            )
+            val collectorJob = launch {
+                discoverySource.packageChanges.collect { event ->
+                    queue.trySend(event)
+                }
+            }
+            try {
+                for (first in queue) {
+                    batch.clear()
+                    batch.add(first)
+                    kotlinx.coroutines.delay(PACKAGE_BATCH_WINDOW_MS)
+                    while (true) {
+                        val next = queue.tryReceive().getOrNull() ?: break
+                        batch.add(next)
+                    }
+                    handlePackageBatch(batch)
+                }
+            } finally {
+                collectorJob.cancel()
             }
         }
     }
@@ -256,63 +271,79 @@ class AppCatalogRepository @Inject constructor(
         val existing = appEntryDao.getAllSnapshot().associate { it.key to it.toModel() }
         val discovered = discoverySource.loadAllLaunchableApps()
         val diff = AppIndexDiff.reconcile(existing, discovered)
-        if (diff.toUpsert.isNotEmpty()) {
-            appEntryDao.upsertAll(diff.toUpsert.map { it.toEntity() })
-        }
-        if (diff.toDeleteKeys.isNotEmpty()) {
-            appEntryDao.deleteByKeys(diff.toDeleteKeys)
+        if (diff.toUpsert.isNotEmpty() || diff.toDeleteKeys.isNotEmpty()) {
+            database.withTransaction {
+                if (diff.toUpsert.isNotEmpty()) appEntryDao.upsertAll(diff.toUpsert.map { it.toEntity() })
+                if (diff.toDeleteKeys.isNotEmpty()) appEntryDao.deleteByKeys(diff.toDeleteKeys)
+            }
         }
     }
 
-    private suspend fun handlePackageEvent(event: PackageChangeEvent) = syncMutex.withLock {
-        val existing = appEntryDao.getAllSnapshot().associate { it.key to it.toModel() }
-        when (event) {
-            is PackageChangeEvent.Added -> applyPackageDelta(existing, event.packageName, event.userSerial)
-            is PackageChangeEvent.Changed -> applyPackageDelta(existing, event.packageName, event.userSerial)
-            is PackageChangeEvent.Available -> {
-                val batchUpsert = ArrayList<AppEntry>()
-                val batchDelete = ArrayList<String>()
-                for (pkg in event.packageNames) {
-                    val discovered = discoverySource.loadAppsForPackage(pkg, event.userSerial)
-                    val diff = AppIndexDiff.mergePackageUpdate(existing, pkg, event.userSerial, discovered)
-                    batchUpsert.addAll(diff.toUpsert)
-                    batchDelete.addAll(diff.toDeleteKeys)
+    private suspend fun handlePackageBatch(events: List<PackageChangeEvent>) = syncMutex.withLock {
+        if (events.isEmpty()) return@withLock
+        val working = appEntryDao.getAllSnapshot().associateTo(LinkedHashMap()) { it.key to it.toModel() }
+        val toUpsert = LinkedHashMap<String, AppEntry>()
+        val toDelete = LinkedHashSet<String>()
+
+        for (event in events) {
+            when (event) {
+                is PackageChangeEvent.Added -> applyPackageDeltaInMemory(working, toUpsert, toDelete, event.packageName, event.userSerial)
+                is PackageChangeEvent.Changed -> applyPackageDeltaInMemory(working, toUpsert, toDelete, event.packageName, event.userSerial)
+                is PackageChangeEvent.Available -> {
+                    for (pkg in event.packageNames) {
+                        applyPackageDeltaInMemory(working, toUpsert, toDelete, pkg, event.userSerial)
+                    }
                 }
-                if (batchUpsert.isNotEmpty() || batchDelete.isNotEmpty()) {
-                    database.withTransaction {
-                        if (batchUpsert.isNotEmpty()) appEntryDao.upsertAll(batchUpsert.map { it.toEntity() })
-                        if (batchDelete.isNotEmpty()) appEntryDao.deleteByKeys(batchDelete)
+                is PackageChangeEvent.Removed -> {
+                    val keys = working.values
+                        .filter { it.packageName == event.packageName && it.userSerial == event.userSerial }
+                        .map { it.key }
+                    for (k in keys) {
+                        working.remove(k)
+                        toUpsert.remove(k)
+                        toDelete.add(k)
+                    }
+                }
+                is PackageChangeEvent.Unavailable -> {
+                    val pkgSet = event.packageNames.toSet()
+                    val keys = working.values
+                        .filter { it.packageName in pkgSet && it.userSerial == event.userSerial }
+                        .map { it.key }
+                    for (k in keys) {
+                        working.remove(k)
+                        toUpsert.remove(k)
+                        toDelete.add(k)
                     }
                 }
             }
-            is PackageChangeEvent.Removed -> {
-                val keys = existing.values
-                    .filter { it.packageName == event.packageName && it.userSerial == event.userSerial }
-                    .map { it.key }
-                if (keys.isNotEmpty()) appEntryDao.deleteByKeys(keys)
-            }
-            is PackageChangeEvent.Unavailable -> {
-                val pkgSet = event.packageNames.toSet()
-                val keys = existing.values
-                    .filter { it.packageName in pkgSet && it.userSerial == event.userSerial }
-                    .map { it.key }
-                if (keys.isNotEmpty()) appEntryDao.deleteByKeys(keys)
+        }
+
+        if (toUpsert.isNotEmpty() || toDelete.isNotEmpty()) {
+            database.withTransaction {
+                if (toUpsert.isNotEmpty()) appEntryDao.upsertAll(toUpsert.values.map { it.toEntity() })
+                if (toDelete.isNotEmpty()) appEntryDao.deleteByKeys(toDelete.toList())
             }
         }
     }
 
-    private suspend fun applyPackageDelta(
-        existing: Map<String, AppEntry>,
+    private fun applyPackageDeltaInMemory(
+        working: MutableMap<String, AppEntry>,
+        toUpsert: MutableMap<String, AppEntry>,
+        toDelete: MutableSet<String>,
         packageName: String,
         userSerial: Long,
     ) {
         val discovered = discoverySource.loadAppsForPackage(packageName, userSerial)
-        val diff = AppIndexDiff.mergePackageUpdate(existing, packageName, userSerial, discovered)
-        if (diff.toUpsert.isNotEmpty()) {
-            appEntryDao.upsertAll(diff.toUpsert.map { it.toEntity() })
+        val diff = AppIndexDiff.mergePackageUpdate(working, packageName, userSerial, discovered)
+        for (entry in diff.toUpsert) {
+            working[entry.key] = entry
+            toUpsert[entry.key] = entry
+            toDelete.remove(entry.key)
         }
-        if (diff.toDeleteKeys.isNotEmpty()) {
-            appEntryDao.deleteByKeys(diff.toDeleteKeys)
+        for (key in diff.toDeleteKeys) {
+            working.remove(key)
+            toUpsert.remove(key)
+            toDelete.add(key)
         }
     }
 
@@ -354,5 +385,6 @@ class AppCatalogRepository @Inject constructor(
 
     companion object {
         private const val NINETY_DAYS_MS = 90L * 24L * 60L * 60L * 1000L
+        private const val PACKAGE_BATCH_WINDOW_MS = 200L
     }
 }

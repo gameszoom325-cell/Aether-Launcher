@@ -209,7 +209,7 @@ fun AetherTopBar(
         if (onBack != null) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(AetherSize.TouchTargetMin)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.CenterStart,

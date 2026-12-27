@@ -44,6 +44,14 @@ class PreferencesRepository @Inject constructor(
 
     suspend fun setFontFamily(fontFamily: AppFontFamily) = dataSource.setFontFamily(fontFamily)
 
+    suspend fun setClockFontFamily(fontFamily: AppFontFamily?) = dataSource.setClockFontFamily(fontFamily)
+
+    suspend fun setHeadingFontFamily(fontFamily: AppFontFamily?) = dataSource.setHeadingFontFamily(fontFamily)
+
+    suspend fun setUiFontFamily(fontFamily: AppFontFamily?) = dataSource.setUiFontFamily(fontFamily)
+
+    suspend fun resetAppearanceToDefaults() = dataSource.resetAppearanceToDefaults()
+
     suspend fun setFontApplyScope(scope: FontApplyScope) = dataSource.setFontApplyScope(scope)
 
     suspend fun setFontWeight(weight: app.aether.core.model.AppFontWeight) = dataSource.setFontWeight(weight)

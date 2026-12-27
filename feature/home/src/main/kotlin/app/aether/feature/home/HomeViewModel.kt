@@ -126,11 +126,13 @@ class HomeViewModel @Inject constructor(
             gestureTargets = status.targets,
             prefs = prefs,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = HomeUiState(),
-    )
+    }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HomeUiState(),
+        )
 
     fun launchApp(app: AppEntry) {
         viewModelScope.launch {
@@ -145,13 +147,9 @@ class HomeViewModel @Inject constructor(
         return true
     }
 
-    fun expandNotificationShade() {
-        deviceStatusMonitor.expandNotificationShade()
-    }
+    fun expandNotificationShade(): Boolean = deviceStatusMonitor.expandNotificationShade()
 
-    fun expandQuickSettings() {
-        deviceStatusMonitor.expandQuickSettings()
-    }
+    fun expandQuickSettings(): Boolean = deviceStatusMonitor.expandQuickSettings()
 
     fun pinToHome(app: AppEntry) {
         viewModelScope.launch {

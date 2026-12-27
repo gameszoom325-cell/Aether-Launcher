@@ -37,6 +37,9 @@ fun AetherTheme(
     fontWeight: FontWeight = FontWeight.Medium,
     clockOnlyFont: Boolean = false,
     customFontFamily: FontFamily? = null,
+    clockFontOption: AetherFontOption? = null,
+    headingFontOption: AetherFontOption? = null,
+    bodyFontOption: AetherFontOption? = null,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = remember(darkTheme, accentOption, customAccentColor, customSecondaryColor) {
@@ -46,14 +49,14 @@ fun AetherTheme(
     val extendedColors = remember(darkTheme, accentOption, customAccentColor, customSecondaryColor) {
         buildExtendedColors(darkTheme, accentOption, customAccentColor, customSecondaryColor)
     }
-    val displayFont = remember(fontOption, customFontFamily) {
-        fontOption.toDisplayFontFamily(customFontFamily)
+    val displayFont = remember(fontOption, clockFontOption, customFontFamily) {
+        (clockFontOption ?: fontOption).toDisplayFontFamily(customFontFamily)
     }
-    val typography = remember(fontOption, clockOnlyFont, customFontFamily, fontWeight) {
-        buildAetherTypography(fontOption, clockOnlyFont, customFontFamily, fontWeight)
+    val typography = remember(fontOption, clockOnlyFont, customFontFamily, fontWeight, headingFontOption, bodyFontOption) {
+        buildAetherTypography(fontOption, clockOnlyFont, customFontFamily, fontWeight, headingFontOption, bodyFontOption)
     }
-    val extraTypography = remember(fontOption, clockOnlyFont, customFontFamily, fontWeight) {
-        buildAetherExtraTypography(fontOption, clockOnlyFont, customFontFamily, fontWeight)
+    val extraTypography = remember(fontOption, clockOnlyFont, customFontFamily, fontWeight, clockFontOption, headingFontOption, bodyFontOption) {
+        buildAetherExtraTypography(fontOption, clockOnlyFont, customFontFamily, fontWeight, clockFontOption, headingFontOption, bodyFontOption)
     }
 
     CompositionLocalProvider(

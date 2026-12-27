@@ -114,6 +114,7 @@ fun AetherFavoriteAppRow(
     hasNotification: Boolean = false,
     trailingCount: Int? = null,
     trailingHint: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -157,6 +158,10 @@ fun AetherFavoriteAppRow(
             Spacer(modifier = Modifier.weight(1f))
         }
         when {
+            trailingContent != null -> {
+                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                trailingContent()
+            }
             hasNotification -> {
                 Spacer(modifier = Modifier.width(AetherSpacing.Sm))
                 AetherNotificationDot()

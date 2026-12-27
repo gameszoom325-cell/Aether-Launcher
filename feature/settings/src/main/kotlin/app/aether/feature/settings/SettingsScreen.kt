@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -30,9 +32,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,8 +49,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.aether.core.designsystem.R as DsR
+import app.aether.core.designsystem.component.AetherDialog
 import app.aether.core.designsystem.component.AetherHairlineDivider
 import app.aether.core.designsystem.component.AetherSearchPill
 import app.aether.core.designsystem.component.AetherSettingsRow
@@ -63,7 +71,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private enum class SettingsPage {
-    HUB, HOME_DRAWER, APP_MANAGEMENT, THEME, WALLPAPERS, FONTS, ICONS, EFFECTS, GESTURES, BACKUP, ABOUT, DIAGNOSTICS
+    HUB, APPEARANCE, HOME_DRAWER, APP_MANAGEMENT, THEME, WALLPAPERS, FONTS, ICONS, EFFECTS, GESTURES, BACKUP, ABOUT, DIAGNOSTICS
 }
 
 /**
@@ -75,23 +83,37 @@ private enum class SettingsPage {
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenWidgets: () -> Unit = {},
-    appVersion: String = "2.0.0",
-    appVersionCode: Int = 5,
+    appVersion: String = "2.1.0",
+    appVersionCode: Int = 6,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    var page by remember { mutableStateOf(SettingsPage.HUB) }
-    var searchQuery by remember { mutableStateOf("") }
+    var page by rememberSaveable { mutableStateOf(SettingsPage.HUB) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showNotifDisclosure by remember { mutableStateOf(false) }
+    var notifGranted by remember(context) { mutableStateOf(NotificationBadgeStore.isAccessGranted(context)) }
     // Hoisted outside AnimatedContent so returning from any sub-page restores exact scroll position.
     val hubScrollState = rememberScrollState()
 
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notifGranted = NotificationBadgeStore.isAccessGranted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     BackHandler(
-        enabled = (page != SettingsPage.HUB || searchQuery.isNotEmpty()) && state.wallpaperPreview == null,
+        enabled = showNotifDisclosure || ((page != SettingsPage.HUB || searchQuery.isNotEmpty()) && state.wallpaperPreview == null),
     ) {
         when {
+            showNotifDisclosure -> showNotifDisclosure = false
             page == SettingsPage.DIAGNOSTICS -> page = SettingsPage.ABOUT
             page != SettingsPage.HUB -> page = SettingsPage.HUB
             searchQuery.isNotEmpty() -> searchQuery = ""
@@ -116,9 +138,17 @@ fun SettingsScreen(
             label = "settings_page",
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding(),
+                .safeDrawingPadding()
+                .imePadding(),
         ) { activePage ->
             when (activePage) {
+                SettingsPage.APPEARANCE -> AppearanceStudioPane(
+                    state = state,
+                    viewModel = viewModel,
+                    onBack = { page = SettingsPage.HUB },
+                    onOpenFontsStudio = { page = SettingsPage.FONTS },
+                    onOpenIconPacks = { page = SettingsPage.ICONS },
+                )
                 SettingsPage.HOME_DRAWER -> HomeDrawerSettingsPane(state, viewModel, onBack = { page = SettingsPage.HUB })
                 SettingsPage.APP_MANAGEMENT -> AppManagementPane(state, viewModel, onBack = { page = SettingsPage.HUB })
                 SettingsPage.THEME -> ThemePickerPane(state, viewModel, onBack = { page = SettingsPage.HUB })
@@ -138,7 +168,6 @@ fun SettingsScreen(
                 )
                 SettingsPage.DIAGNOSTICS -> DebugDiagnosticsPane(state, viewModel, onBack = { page = SettingsPage.ABOUT })
                 SettingsPage.HUB -> {
-                    val notifGranted = remember { NotificationBadgeStore.isAccessGranted(context) }
                     val q = searchQuery.trim().lowercase()
                     val previewClock = remember { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) }
 
@@ -161,14 +190,15 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = AetherSpacing.PageMargin, vertical = 12.dp),
+                                .padding(horizontal = AetherSpacing.PageMargin, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clickable(role = Role.Button, onClick = onBack)
-                                    .padding(vertical = 4.dp),
+                                    .padding(end = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -223,6 +253,17 @@ fun SettingsScreen(
                                 onClear = { searchQuery = "" },
                             )
                             Spacer(modifier = Modifier.height(10.dp))
+
+                            // 0. Unified Appearance Studio (Icon Style, Shape, Size, Spacing, Fonts, Clock, Labels & Live Preview)
+                            if (q.isEmpty() || "appearance style shape font icon clock label preview reset".contains(q)) {
+                                EditorialSettingsSection(
+                                    title = "Appearance",
+                                    trailingMono = "${state.prefs.iconPackMode.label} · ${state.prefs.iconMaskShape.label}",
+                                    description = "Live monochrome preview for icon styles, shapes, spacing, font roles, weight, and clock typography.",
+                                    onClick = { page = SettingsPage.APPEARANCE },
+                                )
+                                AetherHairlineDivider()
+                            }
 
                             // 1. Typography (with live inline clock preview)
                             if (q.isEmpty() || "typography fonts weight ttf otf google fontshare".contains(q)) {
@@ -309,7 +350,7 @@ fun SettingsScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                listOf(Color(0xFF08090B), Color(0xFF101214), Color(0xFF1D2126)).forEach { swatch ->
+                                                listOf(Color(0xFF000000), Color(0xFF141414), Color(0xFF262626)).forEach { swatch ->
                                                     Box(
                                                         modifier = Modifier
                                                             .size(30.dp)
@@ -401,7 +442,7 @@ fun SettingsScreen(
                                 AetherSettingsRow(
                                     title = "Notification dots",
                                     subtitle = if (notifGranted) "Active · in-memory only" else "Optional · tap to grant access",
-                                    onClick = { context.startActivity(NotificationBadgeStore.createAccessSettingsIntent()) },
+                                    onClick = { showNotifDisclosure = true },
                                     trailingContent = {
                                         AetherSwitch(
                                             checked = state.prefs.notificationDotsEnabled,
@@ -437,26 +478,36 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 14.dp),
+                                .padding(horizontal = 24.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
-                                text = "Hidden Vault ($hiddenCount)",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clickable(role = Role.Button) { page = SettingsPage.APP_MANAGEMENT }
-                                    .padding(vertical = 4.dp),
-                            )
-                            Text(
-                                text = "About Aether",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    .padding(end = 12.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                Text(
+                                    text = "Hidden Vault ($hiddenCount)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clickable(role = Role.Button) { page = SettingsPage.ABOUT }
-                                    .padding(vertical = 4.dp),
-                            )
+                                    .padding(start = 12.dp),
+                                contentAlignment = Alignment.CenterEnd,
+                            ) {
+                                Text(
+                                    text = "About Aether",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -495,6 +546,20 @@ fun SettingsScreen(
                     onCancel = viewModel::cancelWallpaperPreview,
                 )
             }
+        }
+
+        if (showNotifDisclosure) {
+            AetherDialog(
+                title = "Notification access",
+                body = "Notification dots are completely optional. If enabled, Aether reads only the count of active notifications per app to draw a dot on Home. Message text is never read, saved to disk, or sent off your device.",
+                confirmText = "Open settings",
+                dismissText = "Not now",
+                onConfirm = {
+                    showNotifDisclosure = false
+                    runCatching { context.startActivity(NotificationBadgeStore.createAccessSettingsIntent()) }
+                },
+                onDismiss = { showNotifDisclosure = false },
+            )
         }
     }
 }

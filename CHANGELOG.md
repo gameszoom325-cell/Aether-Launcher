@@ -5,6 +5,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-27 (Minimal Monochrome, Battery/Play Compliance & Appearance Studio)
+
+### Added
+- **Unified Monochrome Appearance Studio (`AppearanceStudioPane`):** Live preview stage (`Home` / `Drawer` / `Both`), 7 distinct icon styles, 4 icon shapes, draft-buffered size/spacing/clock/label sliders, independent typography role selection (`Global`, `Clock`, `Headings`, `UI Text`), font weight controls, and one-tap **Reset to Default**.
+- **7 Genuinely Distinct Icon Styles & 4 Shapes:** `Default Android`, `Monochrome` (Material 13 monochrome layer or neutral glyph), `Outline` (crisp hairline border frame), `Filled` (solid white plaque with inverted dark glyph), `Geometric` (architectural monogram tiles), `Line-Art` (cached 3×3 Sobel edge-detection contours), and `Adaptive`, across `Squircle`, `Rounded`, `Circle`, and `Sharp` shapes.
+- **Expanded Font Customization:** Added `Roboto` (native system modern sans), plus verified SIL OFL 1.1 downloadable Google Fonts `Montserrat`, `Poppins`, `IBM Plex Sans`, `IBM Plex Mono`, and `Space Mono` alongside existing bundled/downloadable fonts.
+- **Manually Customizable Home Screen:** Clean empty-state Home screen on fresh installs (no auto-populated apps), explicit **`Edit Home Screen`** mode (`Add App`, `Done`, drag-and-drop + `↑`/`↓` reorder + `✕` remove without uninstalling), and searchable **`Add to Home`** sheet toggling all non-hidden installed apps.
+- **Google Play Compliance & Privacy Documentation:** Added `data_extraction_rules.xml`, `backup_rules.xml`, `network_security_config.xml` (`usesCleartextTraffic="false"`), prominent Notification Access disclosure, in-app Privacy Policy dialog, [`docs/privacy-policy.md`](docs/privacy-policy.md), and [`docs/play-store-compliance.md`](docs/play-store-compliance.md).
+
+### Changed
+- **Pure Minimal Monochrome Identity:** Replaced remaining navy/cobalt/violet accents with pure black (`#000000`), pure white (`#FFFFFF`), and neutral grayscale tokens; fixed dark-mode button/switch contrast (`onPrimary`).
+- **Custom Wallpaper Pipeline Reliability:** Single-read URI copy into app-private cache, native `ImageDecoder` (API 29+) with `BitmapFactory` + EXIF fallback, `rememberSaveable` Settings navigation across Photo Picker recreation, `takePersistableUriPermission` fallback, and **`Apply Wallpaper`** preview flow.
+- **Versioning:** Bumped `appVersionName` to **`2.1.0`** and `appVersionCode` to **`6`** (`app.aether.launcher`).
+
+### Fixed & Optimized
+- **Zero 60–120 Hz Slider Disk Writes:** Buffered all Appearance, Wallpaper, Home/Drawer, and Icon sliders locally during drag and persisted once on `onValueChangeFinished`.
+- **Eliminated Per-Frame Full-Screen GPU Blur:** Pre-blurred static gallery wallpapers once off-thread (`~220 px` 2-pass separable box blur, ~100 KB RAM) instead of running live GPU `RenderEffect` blur during scrolling.
+- **Eliminated Redundant Full-Screen Overdraw & Idle Layers:** Removed duplicate `SOLID` background fills and identity `graphicsLayer` allocations in `WallpaperLayer`.
+- **Coalesced Background Activity & I/O:** 350 ms trailing coalescing on `AetherNotificationListenerService` Binder queries, 200 ms micro-batching of `LauncherApps.Callback` package update bursts into a single Room snapshot/transaction, signature-guarded search index rebuilds (and fixed stale `indexedCount = 0`), memoized DataStore JSON/list parsing with `.distinctUntilChanged()`, halved full-res wallpaper LRU cap (`4 → 2`), cancelled superseded A–Z rail scroll jobs, and eliminated `ObsoleteSdkInt` lint warning (`mipmap-anydpi`).
+- **Play Policy Cleanup:** Removed restricted hidden `StatusBarManager` (`@PrivateApi`) reflection in `DeviceStatusMonitor`.
+
 ## [2.0.0] - 2026-12-26 (Swiss OLED Editorial Revamp)
 
 ### Added

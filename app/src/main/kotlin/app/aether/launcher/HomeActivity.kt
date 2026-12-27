@@ -127,47 +127,27 @@ class HomeActivity : ComponentActivity() {
                     AccentPalette.SOFT_LAVENDER -> AetherAccentOption.SOFT_LAVENDER
                 }
             }
-            val fontOption = remember(prefs.fontFamily) {
-                when (prefs.fontFamily) {
-                    AppFontFamily.AETHER_DEFAULT -> AetherFontOption.AETHER_DEFAULT
-                    AppFontFamily.PLUS_JAKARTA_SANS -> AetherFontOption.PLUS_JAKARTA_SANS
-                    AppFontFamily.SATOSHI -> AetherFontOption.SATOSHI
-                    AppFontFamily.SYSTEM -> AetherFontOption.SYSTEM
-                    AppFontFamily.SPACE_GROTESK -> AetherFontOption.SPACE_GROTESK
-                    AppFontFamily.OUTFIT -> AetherFontOption.OUTFIT
-                    AppFontFamily.SORA -> AetherFontOption.SORA
-                    AppFontFamily.CLASH_DISPLAY -> AetherFontOption.CLASH_DISPLAY
-                    AppFontFamily.SYNE -> AetherFontOption.SYNE
-                    AppFontFamily.JETBRAINS_MONO -> AetherFontOption.JETBRAINS_MONO
-                    AppFontFamily.GRENZE_GOTISCH -> AetherFontOption.GRENZE_GOTISCH
-                    AppFontFamily.JERSEY_15 -> AetherFontOption.JERSEY_15
-                    AppFontFamily.METAL_MANIA -> AetherFontOption.METAL_MANIA
-                    AppFontFamily.PLAYWRITE_FR_TRAD_GUIDES -> AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES
-                    AppFontFamily.BEBAS_NEUE -> AetherFontOption.BEBAS_NEUE
-                    AppFontFamily.CAVEAT -> AetherFontOption.CAVEAT
-                    AppFontFamily.CORINTHIA -> AetherFontOption.CORINTHIA
-                    AppFontFamily.EDU_VIC_WA_NT_HAND -> AetherFontOption.EDU_VIC_WA_NT_HAND
-                    AppFontFamily.LOBSTER_TWO -> AetherFontOption.LOBSTER_TWO
-                    AppFontFamily.PLAYWRITE_NZ_GUIDES -> AetherFontOption.PLAYWRITE_NZ_GUIDES
-                    AppFontFamily.SMOOCH_SANS -> AetherFontOption.SMOOCH_SANS
-                    AppFontFamily.CUSTOM -> AetherFontOption.CUSTOM
-                }
-            }
+            val fontOption = remember(prefs.fontFamily) { prefs.fontFamily.toAetherFontOption() }
+            val clockFontOption = remember(prefs.clockFontFamily) { prefs.clockFontFamily?.toAetherFontOption() }
+            val headingFontOption = remember(prefs.headingFontFamily) { prefs.headingFontFamily?.toAetherFontOption() }
+            val bodyFontOption = remember(prefs.uiFontFamily) { prefs.uiFontFamily?.toAetherFontOption() }
             val clockOnlyFont = prefs.fontApplyScope == FontApplyScope.CLOCK_ONLY
 
             var homeWallpaperBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
             LaunchedEffect(prefs.customWallpaperPath, prefs.customWallpaperVersion, prefs.wallpaperId) {
                 homeWallpaperBitmap = if (prefs.wallpaperId == "gallery" && !prefs.customWallpaperPath.isNullOrBlank()) {
-                    val bmp = wallpaperLibraryManager.loadFullBitmap(
-                        path = prefs.customWallpaperPath,
-                        maxEdgePx = displayMaxEdge,
-                    ) ?: wallpaperStorageManager.loadBitmap(
-                        path = prefs.customWallpaperPath,
-                        version = prefs.customWallpaperVersion,
-                        slot = WallpaperStorageManager.SLOT_HOME,
-                        maxEdgePx = displayMaxEdge,
-                    )
-                    bmp?.asImageBitmap()
+                    runCatching {
+                        val bmp = wallpaperLibraryManager.loadFullBitmap(
+                            path = prefs.customWallpaperPath,
+                            maxEdgePx = displayMaxEdge,
+                        ) ?: wallpaperStorageManager.loadBitmap(
+                            path = prefs.customWallpaperPath,
+                            version = prefs.customWallpaperVersion,
+                            slot = WallpaperStorageManager.SLOT_HOME,
+                            maxEdgePx = displayMaxEdge,
+                        )
+                        bmp?.asImageBitmap()
+                    }.getOrNull()
                 } else {
                     null
                 }
@@ -185,16 +165,18 @@ class HomeActivity : ComponentActivity() {
                     prefs.drawerWallpaperId == "gallery" &&
                     !prefs.drawerCustomWallpaperPath.isNullOrBlank()
                 ) {
-                    val bmp = wallpaperLibraryManager.loadFullBitmap(
-                        path = prefs.drawerCustomWallpaperPath,
-                        maxEdgePx = displayMaxEdge,
-                    ) ?: wallpaperStorageManager.loadBitmap(
-                        path = prefs.drawerCustomWallpaperPath,
-                        version = prefs.drawerCustomWallpaperVersion,
-                        slot = WallpaperStorageManager.SLOT_DRAWER,
-                        maxEdgePx = displayMaxEdge,
-                    )
-                    bmp?.asImageBitmap()
+                    runCatching {
+                        val bmp = wallpaperLibraryManager.loadFullBitmap(
+                            path = prefs.drawerCustomWallpaperPath,
+                            maxEdgePx = displayMaxEdge,
+                        ) ?: wallpaperStorageManager.loadBitmap(
+                            path = prefs.drawerCustomWallpaperPath,
+                            version = prefs.drawerCustomWallpaperVersion,
+                            slot = WallpaperStorageManager.SLOT_DRAWER,
+                            maxEdgePx = displayMaxEdge,
+                        )
+                        bmp?.asImageBitmap()
+                    }.getOrNull()
                 } else {
                     null
                 }
@@ -211,12 +193,16 @@ class HomeActivity : ComponentActivity() {
 
             var customFontFamily by remember { mutableStateOf<FontFamily?>(null) }
             LaunchedEffect(prefs.customFontPath, prefs.customFontVersion) {
-                val tf = fontLibraryManager.loadTypeface(prefs.customFontPath)
-                    ?: customFontStorageManager.loadTypeface(
-                        path = prefs.customFontPath,
-                        version = prefs.customFontVersion,
-                    )
-                customFontFamily = tf?.let { FontFamily(it) }
+                customFontFamily = if (!prefs.customFontPath.isNullOrBlank()) {
+                    val tf = fontLibraryManager.loadTypeface(prefs.customFontPath)
+                        ?: customFontStorageManager.loadTypeface(
+                            path = prefs.customFontPath,
+                            version = prefs.customFontVersion,
+                        )
+                    tf?.let { FontFamily(it) }
+                } else {
+                    null
+                }
             }
 
             LaunchedEffect(darkTheme) {
@@ -310,6 +296,9 @@ class HomeActivity : ComponentActivity() {
                     fontWeight = fontWeight,
                     clockOnlyFont = clockOnlyFont,
                     customFontFamily = customFontFamily,
+                    clockFontOption = clockFontOption,
+                    headingFontOption = headingFontOption,
+                    bodyFontOption = bodyFontOption,
                 ) {
                     val navController = rememberNavController()
                     NavHost(
@@ -390,4 +379,30 @@ class HomeActivity : ComponentActivity() {
             }
         }
     }
+}
+
+private fun AppFontFamily.toAetherFontOption(): AetherFontOption = when (this) {
+    AppFontFamily.AETHER_DEFAULT -> AetherFontOption.AETHER_DEFAULT
+    AppFontFamily.PLUS_JAKARTA_SANS -> AetherFontOption.PLUS_JAKARTA_SANS
+    AppFontFamily.SATOSHI -> AetherFontOption.SATOSHI
+    AppFontFamily.SYSTEM -> AetherFontOption.SYSTEM
+    AppFontFamily.ROBOTO -> AetherFontOption.ROBOTO
+    AppFontFamily.SPACE_GROTESK -> AetherFontOption.SPACE_GROTESK
+    AppFontFamily.OUTFIT -> AetherFontOption.OUTFIT
+    AppFontFamily.SORA -> AetherFontOption.SORA
+    AppFontFamily.CLASH_DISPLAY -> AetherFontOption.CLASH_DISPLAY
+    AppFontFamily.SYNE -> AetherFontOption.SYNE
+    AppFontFamily.JETBRAINS_MONO -> AetherFontOption.JETBRAINS_MONO
+    AppFontFamily.GRENZE_GOTISCH -> AetherFontOption.GRENZE_GOTISCH
+    AppFontFamily.JERSEY_15 -> AetherFontOption.JERSEY_15
+    AppFontFamily.METAL_MANIA -> AetherFontOption.METAL_MANIA
+    AppFontFamily.PLAYWRITE_FR_TRAD_GUIDES -> AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES
+    AppFontFamily.BEBAS_NEUE -> AetherFontOption.BEBAS_NEUE
+    AppFontFamily.CAVEAT -> AetherFontOption.CAVEAT
+    AppFontFamily.CORINTHIA -> AetherFontOption.CORINTHIA
+    AppFontFamily.EDU_VIC_WA_NT_HAND -> AetherFontOption.EDU_VIC_WA_NT_HAND
+    AppFontFamily.LOBSTER_TWO -> AetherFontOption.LOBSTER_TWO
+    AppFontFamily.PLAYWRITE_NZ_GUIDES -> AetherFontOption.PLAYWRITE_NZ_GUIDES
+    AppFontFamily.SMOOCH_SANS -> AetherFontOption.SMOOCH_SANS
+    AppFontFamily.CUSTOM -> AetherFontOption.CUSTOM
 }

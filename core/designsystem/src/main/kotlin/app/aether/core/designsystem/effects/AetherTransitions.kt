@@ -27,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.aether.core.designsystem.theme.AetherMotion
 import kotlin.math.roundToInt
 
@@ -35,6 +38,28 @@ import kotlin.math.roundToInt
  * Combines the user's in-app animation intensity with Android's system "Remove animations" setting.
  */
 val LocalAetherAnimationScale = compositionLocalOf { 1.0f }
+
+/**
+ * Returns true strictly while the hosting LifecycleOwner is RESUMED.
+ * Ensures infinite ambient/visual animations halt completely when covered, paused, or backgrounded.
+ */
+@Composable
+fun rememberIsLifecycleResumed(): Boolean {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var resumed by remember(lifecycleOwner) {
+        androidx.compose.runtime.mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED),
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            resumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return resumed
+}
 
 /**
  * Reactively observes Android's `Settings.Global.ANIMATOR_DURATION_SCALE` so toggling

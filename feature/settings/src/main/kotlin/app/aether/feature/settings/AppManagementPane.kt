@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -97,7 +100,7 @@ internal fun AppManagementPane(
         if (q.isEmpty()) state.allApps else state.allApps.filter { matchesQuery(it, q) }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().imePadding()) {
         AetherTopBar(
             title = "App Management",
             onBack = onBack,
@@ -144,6 +147,7 @@ internal fun AppManagementPane(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {

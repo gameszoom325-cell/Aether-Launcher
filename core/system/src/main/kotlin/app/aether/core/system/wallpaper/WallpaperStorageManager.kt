@@ -3,11 +3,13 @@ package app.aether.core.system.wallpaper
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -19,7 +21,15 @@ import kotlin.math.max
 
 /**
  * Offline-first internal storage manager supporting separate Home & App Drawer
- * custom wallpapers (JPG, JPEG, PNG, WebP) with safe draft staging and per-slot caching.
+ * custom wallpapers (JPG, JPEG, PNG, WebP, and HEIC/HEIF via ImageDecoder).
+ *
+ * Key reliability guarantees:
+ * - Copies the selected content URI into app-private cache in ONE single stream read
+ *   (fixes multi-open failures on Google Photos, cloud, and ephemeral Photo Picker URIs).
+ * - Uses Android's native ImageDecoder (API 29+) with software allocation for EXIF orientation,
+ *   color spaces, WebP/PNG/JPEG/HEIC, and safe downsampling; falls back to BitmapFactory on the
+ *   local copied file (never re-opens the URI).
+ * - Cleans old drafts strictly AFTER the new draft is written and verified.
  */
 @Singleton
 class WallpaperStorageManager @Inject constructor(
@@ -50,70 +60,75 @@ class WallpaperStorageManager @Inject constructor(
         uri: Uri,
         maxEdgePx: Int = DEFAULT_MAX_EDGE_PX,
     ): Result<StagedWallpaper> = withContext(Dispatchers.IO) {
-        runCatching {
-            val format = detectImageFormat(uri)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                BitmapFactory.decodeStream(stream, null, bounds)
-            } ?: error("Unable to open selected image.")
-
-            require(bounds.outWidth > 0 && bounds.outHeight > 0) {
-                "Unsupported image. Please choose a valid JPG, PNG, JPEG, or WebP image."
-            }
-
-            val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
-            val decodeOptions = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-
-            val decoded = try {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, decodeOptions)
-                }
-            } catch (_: OutOfMemoryError) {
-                val retryOpts = BitmapFactory.Options().apply {
-                    inSampleSize = sampleSize * 2
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, retryOpts)
-                }
-            } ?: error("Unable to decode selected image.")
-
-            val rotated = try {
-                val rotationDegrees = readExifRotation(uri)
-                if (rotationDegrees != 0f) {
-                    val matrix = Matrix().apply { postRotate(rotationDegrees) }
-                    Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
-                        .also { if (it !== decoded) decoded.recycle() }
-                } else {
-                    decoded
-                }
-            } catch (_: Throwable) {
-                decoded
-            }
-
-            val scaled = scaleDownIfNeeded(rotated, maxEdgePx)
-            if (scaled !== rotated) rotated.recycle()
-
+        runCatchingCancellable {
             val dir = draftsDir
-            dir.listFiles()?.forEach { it.delete() }
-
             val ts = System.currentTimeMillis()
+            val rawTempFile = File(dir, "raw_$ts.tmp")
+            val format = detectImageFormat(uri)
+
+            // 1. Copy the content URI ONCE into app-private storage to avoid multi-open URI failures
+            //    and survive temporary grant expiration on Photo Picker / cloud gallery providers.
+            val copiedBytes = try {
+                val input = try {
+                    context.contentResolver.openInputStream(uri)
+                } catch (se: SecurityException) {
+                    error("Permission denied while reading the selected image. Please try choosing it again.")
+                } ?: error("Unable to open the selected image. It may have been moved or deleted.")
+
+                input.use { stream ->
+                    FileOutputStream(rawTempFile).use { out ->
+                        val count = stream.copyTo(out, bufferSize = 32 * 1024)
+                        out.flush()
+                        count
+                    }
+                }
+            } catch (ce: CancellationException) {
+                if (rawTempFile.exists()) rawTempFile.delete()
+                throw ce
+            } catch (t: Throwable) {
+                if (rawTempFile.exists()) rawTempFile.delete()
+                throw t
+            }
+
+            if (copiedBytes <= 0L || !rawTempFile.exists() || rawTempFile.length() == 0L) {
+                if (rawTempFile.exists()) rawTempFile.delete()
+                error("Selected image file is empty or inaccessible.")
+            }
+
+            // 2. Decode safely from the local file using ImageDecoder (handles EXIF, flips, WebP, HEIC)
+            //    with a BitmapFactory fallback.
+            val decoded = try {
+                decodeWithImageDecoder(rawTempFile, maxEdgePx)
+                    ?: decodeWithBitmapFactory(rawTempFile, maxEdgePx)
+            } finally {
+                if (rawTempFile.exists()) rawTempFile.delete()
+            } ?: error("Unsupported or corrupted image. Please choose a valid JPG, JPEG, PNG, or WebP image.")
+
+            val scaled = scaleDownIfNeeded(decoded, maxEdgePx)
+            if (scaled !== decoded) decoded.recycle()
+
+            // 3. Persist verified draft atomically, then remove stale previous drafts.
             val draftFile = File(dir, "draft_$ts.${format.extension}")
             val tempFile = File(dir, "draft_$ts.tmp")
-
             try {
                 FileOutputStream(tempFile).use { out ->
                     check(scaled.compress(format.compressFormat, format.quality, out)) {
-                        "Failed to process ${format.label} wallpaper."
+                        "Failed to encode ${format.label} wallpaper."
                     }
                     out.flush()
                 }
-                check(tempFile.renameTo(draftFile)) { "Failed to stage wallpaper preview." }
+                if (!tempFile.renameTo(draftFile)) {
+                    tempFile.copyTo(draftFile, overwrite = true)
+                    tempFile.delete()
+                }
             } finally {
                 if (tempFile.exists()) tempFile.delete()
+            }
+
+            dir.listFiles()?.forEach { file ->
+                if (file.absolutePath != draftFile.absolutePath) {
+                    runCatching { file.delete() }
+                }
             }
 
             StagedWallpaper(
@@ -129,7 +144,7 @@ class WallpaperStorageManager @Inject constructor(
         draft: StagedWallpaper,
         slot: String = SLOT_HOME,
     ): Result<ImportedWallpaper> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             val source = File(draft.draftPath)
             require(source.exists() && source.isFile) { "Preview file no longer exists." }
 
@@ -160,7 +175,7 @@ class WallpaperStorageManager @Inject constructor(
 
     suspend fun discardDraft(draft: StagedWallpaper?) = withContext(Dispatchers.IO) {
         if (draft != null) runCatching { File(draft.draftPath).delete() }
-        draftsDir.listFiles()?.forEach { it.delete() }
+        draftsDir.listFiles()?.forEach { runCatching { it.delete() } }
     }
 
     suspend fun loadBitmap(
@@ -171,33 +186,15 @@ class WallpaperStorageManager @Inject constructor(
     ): Bitmap? = withContext(Dispatchers.IO) {
         if (path.isNullOrBlank()) return@withContext null
         val file = File(path)
-        if (!file.exists() || !file.isFile) return@withContext null
+        if (!file.exists() || !file.isFile || file.length() == 0L) return@withContext null
 
         val key = "${file.absolutePath}|$version|${file.lastModified()}"
         bitmapCache[slot]?.let { (cachedKey, cachedBmp) ->
             if (cachedKey == key && !cachedBmp.isRecycled) return@withContext cachedBmp
         }
 
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-
-        val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val decoded = try {
-            BitmapFactory.decodeFile(file.absolutePath, opts)
-        } catch (_: OutOfMemoryError) {
-            val retryOpts = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize * 2
-                inPreferredConfig = Bitmap.Config.RGB_565
-            }
-            runCatching { BitmapFactory.decodeFile(file.absolutePath, retryOpts) }.getOrNull()
-        } catch (_: Throwable) {
-            null
-        }
+        val decoded = decodeWithImageDecoder(file, maxEdgePx)
+            ?: decodeWithBitmapFactory(file, maxEdgePx)
         if (decoded != null) {
             bitmapCache[slot] = key to decoded
         }
@@ -215,11 +212,92 @@ class WallpaperStorageManager @Inject constructor(
     suspend fun clearCustomWallpaper(slot: String? = null) = withContext(Dispatchers.IO) {
         if (slot == null) {
             File(context.filesDir, "wallpapers").deleteRecursively()
-            draftsDir.listFiles()?.forEach { it.delete() }
+            draftsDir.listFiles()?.forEach { runCatching { it.delete() } }
             bitmapCache.clear()
         } else {
-            slotDir(slot).listFiles()?.forEach { it.delete() }
+            slotDir(slot).listFiles()?.forEach { runCatching { it.delete() } }
             bitmapCache.remove(slot)
+        }
+    }
+
+    private fun decodeWithImageDecoder(file: File, maxEdgePx: Int): Bitmap? {
+        return try {
+            val source = ImageDecoder.createSource(file)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.isMutableRequired = false
+                val w = info.size.width
+                val h = info.size.height
+                val longest = max(w, h)
+                if (longest > maxEdgePx && maxEdgePx > 0) {
+                    val ratio = maxEdgePx.toFloat() / longest.toFloat()
+                    decoder.setTargetSize(
+                        (w * ratio).toInt().coerceAtLeast(1),
+                        (h * ratio).toInt().coerceAtLeast(1),
+                    )
+                }
+            }
+        } catch (_: OutOfMemoryError) {
+            val halfEdge = (maxEdgePx / 2).coerceAtLeast(720)
+            runCatching {
+                val source = ImageDecoder.createSource(file)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val w = info.size.width
+                    val h = info.size.height
+                    val longest = max(w, h)
+                    if (longest > halfEdge) {
+                        val ratio = halfEdge.toFloat() / longest.toFloat()
+                        decoder.setTargetSize(
+                            (w * ratio).toInt().coerceAtLeast(1),
+                            (h * ratio).toInt().coerceAtLeast(1),
+                        )
+                    }
+                }
+            }.getOrNull()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun decodeWithBitmapFactory(file: File, maxEdgePx: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+        val decoded = try {
+            BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                },
+            )
+        } catch (_: OutOfMemoryError) {
+            runCatching {
+                BitmapFactory.decodeFile(
+                    file.absolutePath,
+                    BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize * 2
+                        inPreferredConfig = Bitmap.Config.RGB_565
+                    },
+                )
+            }.getOrNull()
+        } catch (_: Throwable) {
+            null
+        } ?: return null
+
+        return try {
+            val matrix = readExifTransform(file)
+            if (matrix != null) {
+                Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
+                    .also { if (it !== decoded) decoded.recycle() }
+            } else {
+                decoded
+            }
+        } catch (_: Throwable) {
+            decoded
         }
     }
 
@@ -260,18 +338,32 @@ class WallpaperStorageManager @Inject constructor(
         }
     }
 
-    private fun readExifRotation(uri: Uri): Float {
-        return context.contentResolver.openInputStream(uri)?.use { stream ->
-            val exif = ExifInterface(stream)
-            when (
-                exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            ) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                else -> 0f
+    private fun readExifTransform(file: File): Matrix? {
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        return Matrix().apply {
+            when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> postRotate(90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> postRotate(180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> postRotate(270f)
+                ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> postScale(-1f, 1f)
+                ExifInterface.ORIENTATION_FLIP_VERTICAL -> postScale(1f, -1f)
+                ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    postRotate(90f)
+                    postScale(-1f, 1f)
+                }
+                ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    postRotate(270f)
+                    postScale(-1f, 1f)
+                }
+                else -> return null
             }
-        } ?: 0f
+        }
     }
 
     private fun computeInSampleSize(width: Int, height: Int, maxEdge: Int): Int {
@@ -292,6 +384,15 @@ class WallpaperStorageManager @Inject constructor(
         val targetH = (bitmap.height * ratio).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
     }
+
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+        try {
+            Result.success(block())
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
 
     companion object {
         const val DEFAULT_MAX_EDGE_PX = 2560

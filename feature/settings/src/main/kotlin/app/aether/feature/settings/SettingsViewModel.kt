@@ -226,6 +226,34 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setClockFontFamily(fontFamily: AppFontFamily?) {
+        viewModelScope.launch {
+            preferencesRepository.setClockFontFamily(fontFamily)
+            fontMessageFlow.value = if (fontFamily == null) "Clock follows global font." else "Clock font set to ${fontFamily.displayName}."
+        }
+    }
+
+    fun setHeadingFontFamily(fontFamily: AppFontFamily?) {
+        viewModelScope.launch {
+            preferencesRepository.setHeadingFontFamily(fontFamily)
+            fontMessageFlow.value = if (fontFamily == null) "Headings follow global font." else "Heading font set to ${fontFamily.displayName}."
+        }
+    }
+
+    fun setUiFontFamily(fontFamily: AppFontFamily?) {
+        viewModelScope.launch {
+            preferencesRepository.setUiFontFamily(fontFamily)
+            fontMessageFlow.value = if (fontFamily == null) "UI text follows global font." else "UI font set to ${fontFamily.displayName}."
+        }
+    }
+
+    fun resetAppearanceToDefaults() {
+        viewModelScope.launch {
+            preferencesRepository.resetAppearanceToDefaults()
+            fontMessageFlow.value = "Appearance reset to monochrome defaults."
+        }
+    }
+
     fun setFontApplyScope(scope: FontApplyScope) {
         viewModelScope.launch { preferencesRepository.setFontApplyScope(scope) }
     }
@@ -621,11 +649,11 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun presetAccentColors(wallpaperId: String): Pair<Long, Long> = when (wallpaperId) {
-        WallpaperPresets.MIDNIGHT_IRIS -> 0xFF60A5FAL to 0xFF2563EBL
-        WallpaperPresets.ELECTRIC_HORIZON -> 0xFF0EA5E9L to 0xFF2563EBL
-        WallpaperPresets.OBSIDIAN_RIDGE -> 0xFF60A5FAL to 0xFF2563EBL
-        WallpaperPresets.SOLID -> 0xFF2563EBL to 0xFF2563EBL
-        else -> 0xFF2563EBL to 0xFF2563EBL
+        WallpaperPresets.MIDNIGHT_IRIS -> 0xFFD4D4D4L to 0xFFA3A3A3L
+        WallpaperPresets.ELECTRIC_HORIZON -> 0xFFE5E5E5L to 0xFFA3A3A3L
+        WallpaperPresets.OBSIDIAN_RIDGE -> 0xFFD4D4D4L to 0xFF737373L
+        WallpaperPresets.SOLID -> 0xFFFFFFFFL to 0xFFA3A3A3L
+        else -> 0xFFFFFFFFL to 0xFFA3A3A3L
     }
 
     fun setGradientVignetteEnabled(enabled: Boolean) {

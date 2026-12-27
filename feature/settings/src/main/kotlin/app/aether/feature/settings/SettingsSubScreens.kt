@@ -119,7 +119,7 @@ internal fun ThemePickerPane(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         Text(
-                            text = if (isDark) "Obsidian OLED · #08090B" else "Swiss Paper · #FAFAFA",
+                            text = if (isDark) "Pure OLED · #000000" else "Swiss Paper · #FFFFFF",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -138,7 +138,7 @@ internal fun ThemePickerPane(
             Spacer(modifier = Modifier.height(6.dp))
             val polarities = ThemePolarity.entries
             AetherSegmentedControl(
-                options = persistentListOf("OLED Dark", "Swiss Light", "System"),
+                options = persistentListOf("Pure Black", "Pure White", "System"),
                 selectedIndex = polarities.indexOf(state.prefs.themePolarity).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setThemePolarity(polarities[idx]) },
             )
@@ -173,14 +173,14 @@ internal fun ThemePickerPane(
             AetherHairlineDivider()
             Spacer(modifier = Modifier.height(10.dp))
 
-            AetherSectionHeader(title = "Accent Color")
+            AetherSectionHeader(title = "Monochrome Tone")
             palettes.forEachIndexed { idx, palette ->
                 val selected = !state.prefs.useWallpaperAccent && state.prefs.accentPalette == palette
                 val swatch = when (palette) {
-                    AccentPalette.AURORA_BLUE -> AetherColors.Cobalt
-                    AccentPalette.CYBER_CYAN -> if (isDark) Color(0xFF0EA5E9) else Color(0xFF0284C7)
-                    AccentPalette.ELECTRIC_VIOLET -> if (isDark) Color(0xFF71717A) else Color(0xFF18181B)
-                    AccentPalette.SOFT_LAVENDER -> if (isDark) Color(0xFF10B981) else Color(0xFF059669)
+                    AccentPalette.AURORA_BLUE -> if (isDark) Color(0xFFFFFFFF) else Color(0xFF0A0A0A)
+                    AccentPalette.CYBER_CYAN -> if (isDark) Color(0xFFD4D4D4) else Color(0xFF3F3F46)
+                    AccentPalette.ELECTRIC_VIOLET -> if (isDark) Color(0xFFA3A3A3) else Color(0xFF525252)
+                    AccentPalette.SOFT_LAVENDER -> if (isDark) Color(0xFF737373) else Color(0xFF71717A)
                 }
                 AetherSettingsRow(
                     title = palette.displayName,
@@ -676,6 +676,7 @@ internal fun AboutPane(
 ) {
     var versionTaps by remember { mutableIntStateOf(0) }
     var showLicenses by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshDiagnostics()
@@ -787,12 +788,47 @@ internal fun AboutPane(
             )
             AetherHairlineDivider()
             AetherSettingsRow(
-                title = "Offline-first privacy pledge",
-                subtitle = "Zero tracking or analytics. Network is used only when you download a font.",
+                title = "Privacy policy & permissions",
+                subtitle = "Zero tracking or analytics. Tap to review data handling.",
                 leadingIconRes = DsR.drawable.ic_aether_lock,
                 leadingTint = AetherColors.CyberCyan,
+                onClick = { showPrivacy = true },
             )
             Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    if (showPrivacy) {
+        Dialog(onDismissRequest = { showPrivacy = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, AetherThemeTokens.colors.divider, RoundedCornerShape(24.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+            ) {
+                Text(
+                    text = "Privacy Policy",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "• Installed apps (QUERY_ALL_PACKAGES): Used strictly on-device to display, search, organize, and launch your apps and detect icon packs. Never transmitted or sold.\n\n" +
+                        "• Notification dots (optional Notification Access): Counts active notifications per package in memory only. Message text is never read, saved, or sent anywhere.\n\n" +
+                        "• Internet (INTERNET): Used strictly via HTTPS when you tap Download on an optional Google Font. Zero ads, analytics, crash trackers, or background requests.\n\n" +
+                        "• Photos, fonts & backups: Accessed only through Android's system Photo Picker and Document Picker — zero storage permissions requested. All settings and backups stay on your device.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                AetherPrimaryButton(
+                    text = "Close",
+                    onClick = { showPrivacy = false },
+                )
+            }
         }
     }
 
@@ -937,8 +973,8 @@ private fun GestureTrigger.prettyLabel(): String = when (this) {
 private fun GestureActionType.prettyLabel(): String = when (this) {
     GestureActionType.NONE -> "Disabled"
     GestureActionType.OPEN_APP_DRAWER -> "Open App Drawer"
-    GestureActionType.EXPAND_NOTIFICATIONS -> "Open notifications"
-    GestureActionType.OPEN_QUICK_SETTINGS -> "Open Quick Settings"
+    GestureActionType.EXPAND_NOTIFICATIONS -> "Notifications hint (restricted by OS)"
+    GestureActionType.OPEN_QUICK_SETTINGS -> "Quick Settings hint (restricted by OS)"
     GestureActionType.LOCK_SCREEN -> "Lock / Settings"
     GestureActionType.OPEN_SEARCH -> "Instant Global Search"
     GestureActionType.OPEN_WIDGETS -> "Open Widgets Hub"

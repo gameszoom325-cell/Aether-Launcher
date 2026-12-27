@@ -21,6 +21,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +80,11 @@ internal fun HomeDrawerSettingsPane(
                     .height(164.dp)
                     .clip(RoundedCornerShape(22.dp)),
             ) {
-                val isDark = isSystemInDarkTheme()
+                val isDark = when (prefs.themePolarity) {
+                    app.aether.core.model.ThemePolarity.DARK -> true
+                    app.aether.core.model.ThemePolarity.LIGHT -> false
+                    app.aether.core.model.ThemePolarity.SYSTEM -> isSystemInDarkTheme()
+                }
                 val homeBmp = app.aether.core.designsystem.effects.LocalCustomWallpaperBitmap.current
                 app.aether.core.designsystem.effects.WallpaperLayer(
                     config = app.aether.core.designsystem.effects.WallpaperLayerConfig(
@@ -104,7 +112,7 @@ internal fun HomeDrawerSettingsPane(
                             app.aether.core.model.HomeDateFormat.NUMERIC -> "26/12/2026"
                             app.aether.core.model.HomeDateFormat.HIDDEN -> ""
                         },
-                        primaryColor = Color(0xFFF4F7FF),
+                        primaryColor = Color.White,
                         secondaryColor = AetherThemeTokens.colors.lavender,
                         accentColor = AetherThemeTokens.colors.cyan,
                         styleOption = when (prefs.homeClockStyle) {
@@ -442,6 +450,18 @@ private fun SettingSliderRow(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
+    var isDragging by remember { mutableStateOf(false) }
+    var draftValue by remember(value) { mutableStateOf(value) }
+    val displayText = if (isDragging) {
+        when {
+            valueText.endsWith("%") -> "${(draftValue * 100).roundToInt()}%"
+            valueText.endsWith(" dp") -> "${draftValue.roundToInt()} dp"
+            else -> valueText
+        }
+    } else {
+        valueText
+    }
+
     Column(modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -454,14 +474,21 @@ private fun SettingSliderRow(
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = valueText,
+                text = displayText,
                 style = AetherThemeTokens.extraTypography.monoSmall,
                 color = AetherThemeTokens.colors.cyan,
             )
         }
         Slider(
-            value = value,
-            onValueChange = onValueChange,
+            value = if (isDragging) draftValue else value,
+            onValueChange = {
+                isDragging = true
+                draftValue = it
+            },
+            onValueChangeFinished = {
+                isDragging = false
+                onValueChange(draftValue)
+            },
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = AetherThemeTokens.colors.cyan,

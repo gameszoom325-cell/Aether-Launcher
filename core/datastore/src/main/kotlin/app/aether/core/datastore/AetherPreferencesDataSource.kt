@@ -58,6 +58,9 @@ class AetherPreferencesDataSource @Inject constructor(
         val ICON_PACK_PACKAGE = stringPreferencesKey("icon_pack_package")
         val ICON_OVERRIDES_JSON = stringPreferencesKey("icon_overrides_json")
         val FONT_FAMILY = stringPreferencesKey("font_family")
+        val CLOCK_FONT_FAMILY = stringPreferencesKey("clock_font_family")
+        val HEADING_FONT_FAMILY = stringPreferencesKey("heading_font_family")
+        val UI_FONT_FAMILY = stringPreferencesKey("ui_font_family")
         val FONT_APPLY_SCOPE = stringPreferencesKey("font_apply_scope")
         val FONT_WEIGHT = stringPreferencesKey("font_weight")
         val ACTIVE_MANAGED_FONT_ID = stringPreferencesKey("active_managed_font_id")
@@ -142,21 +145,71 @@ class AetherPreferencesDataSource @Inject constructor(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 
+    @Volatile
+    private var lastIconOverridesPair: Pair<String, Map<String, String>>? = null
+
+    @Volatile
+    private var lastRecentWallpapersPair: Pair<String, List<String>>? = null
+
+    @Volatile
+    private var lastDrawerCustomOrderPair: Pair<String, List<String>>? = null
+
+    @Volatile
+    private var lastRecentSearchPair: Pair<String, List<String>>? = null
+
+    private fun parseIconOverridesCached(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        lastIconOverridesPair?.let { (cachedRaw, cachedMap) ->
+            if (cachedRaw == raw) return cachedMap
+        }
+        val parsed = runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrNull().orEmpty()
+        lastIconOverridesPair = raw to parsed
+        return parsed
+    }
+
+    private fun splitDelimitedCached(
+        raw: String?,
+        cache: Pair<String, List<String>>?,
+        limit: Int? = null,
+        distinct: Boolean = false,
+        store: (Pair<String, List<String>>) -> Unit,
+    ): List<String> {
+        if (raw.isNullOrEmpty()) return emptyList()
+        cache?.let { (cachedRaw, cachedList) ->
+            if (cachedRaw == raw) return cachedList
+        }
+        val base = raw.split("\u001F").map { it.trim() }.filter { it.isNotEmpty() }
+        val result = when {
+            distinct -> base.distinct()
+            limit != null -> base.take(limit)
+            else -> base
+        }
+        store(raw to result)
+        return result
+    }
+
     val preferences: Flow<LauncherPreferences> = context.aetherDataStore.data.map { prefs ->
         LauncherPreferences(
             themePolarity = prefs[Keys.THEME_POLARITY].toEnumOrDefault(ThemePolarity.DARK),
             surfaceTheme = prefs[Keys.SURFACE_THEME].toEnumOrDefault(SurfaceTheme.OBSIDIAN_NEUTRAL),
             accentPalette = prefs[Keys.ACCENT_PALETTE].toEnumOrDefault(AccentPalette.AURORA_BLUE),
-            iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.SYSTEM_ADAPTIVE),
+            iconPackMode = prefs[Keys.ICON_PACK_MODE].toEnumOrDefault(IconPackMode.AETHER_MONOCHROME),
             iconMaskShape = prefs[Keys.ICON_MASK_SHAPE].toEnumOrDefault(IconMaskShape.SQUIRCLE),
             iconLabelScale = (prefs[Keys.ICON_LABEL_SCALE] ?: 1.0f).coerceIn(0.85f, 1.25f),
             iconPackPackage = prefs[Keys.ICON_PACK_PACKAGE]?.takeIf { it.isNotBlank() },
-            iconOverrides = prefs[Keys.ICON_OVERRIDES_JSON]?.let { raw ->
-                runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrNull()
-            }.orEmpty(),
+            iconOverrides = parseIconOverridesCached(prefs[Keys.ICON_OVERRIDES_JSON]),
             fontFamily = prefs[Keys.FONT_FAMILY].toEnumOrDefault(AppFontFamily.PLUS_JAKARTA_SANS),
+            clockFontFamily = prefs[Keys.CLOCK_FONT_FAMILY]?.let { raw ->
+                runCatching { AppFontFamily.valueOf(raw) }.getOrNull()
+            },
+            headingFontFamily = prefs[Keys.HEADING_FONT_FAMILY]?.let { raw ->
+                runCatching { AppFontFamily.valueOf(raw) }.getOrNull()
+            },
+            uiFontFamily = prefs[Keys.UI_FONT_FAMILY]?.let { raw ->
+                runCatching { AppFontFamily.valueOf(raw) }.getOrNull()
+            },
             fontApplyScope = prefs[Keys.FONT_APPLY_SCOPE].toEnumOrDefault(FontApplyScope.ALL),
-            fontWeight = prefs[Keys.FONT_WEIGHT].toEnumOrDefault(AppFontWeight.MEDIUM),
+            fontWeight = prefs[Keys.FONT_WEIGHT].toEnumOrDefault(AppFontWeight.REGULAR),
             activeManagedFontId = prefs[Keys.ACTIVE_MANAGED_FONT_ID]?.takeIf { it.isNotBlank() },
             customFontPath = prefs[Keys.CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() },
             customFontName = prefs[Keys.CUSTOM_FONT_NAME]?.takeIf { it.isNotBlank() },
@@ -169,12 +222,12 @@ class AetherPreferencesDataSource @Inject constructor(
             wallpaperZoom = (prefs[Keys.WALLPAPER_ZOOM] ?: 1.0f).coerceIn(1.0f, 3.0f),
             wallpaperOffsetX = (prefs[Keys.WALLPAPER_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
             wallpaperOffsetY = (prefs[Keys.WALLPAPER_OFFSET_Y] ?: 0f).coerceIn(-1f, 1f),
-            scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.15f).coerceIn(0f, 1f),
+            scrimAlpha = (prefs[Keys.SCRIM_ALPHA] ?: 0.0f).coerceIn(0f, 1f),
             scrimTone = prefs[Keys.SCRIM_TONE].toEnumOrDefault(WallpaperScrimTone.AUTO),
             wallpaperBlurDp = (prefs[Keys.WALLPAPER_BLUR_DP] ?: 0f).coerceIn(0f, 24f),
             wallpaperOpacity = (prefs[Keys.WALLPAPER_OPACITY] ?: 1.0f).coerceIn(0.25f, 1.0f),
             drawerSameAsHome = prefs[Keys.DRAWER_SAME_AS_HOME] ?: true,
-            drawerWallpaperId = prefs[Keys.DRAWER_WALLPAPER_ID] ?: WallpaperPresets.MIDNIGHT_IRIS,
+            drawerWallpaperId = prefs[Keys.DRAWER_WALLPAPER_ID] ?: WallpaperPresets.SOLID,
             drawerActiveWallpaperLibraryId = prefs[Keys.DRAWER_ACTIVE_WALLPAPER_LIBRARY_ID]?.takeIf { it.isNotBlank() },
             drawerCustomWallpaperPath = prefs[Keys.DRAWER_CUSTOM_WALLPAPER_PATH]?.takeIf { it.isNotBlank() },
             drawerCustomWallpaperVersion = prefs[Keys.DRAWER_CUSTOM_WALLPAPER_VERSION] ?: 0L,
@@ -182,27 +235,26 @@ class AetherPreferencesDataSource @Inject constructor(
             drawerWallpaperZoom = (prefs[Keys.DRAWER_WALLPAPER_ZOOM] ?: 1.0f).coerceIn(1.0f, 3.0f),
             drawerWallpaperOffsetX = (prefs[Keys.DRAWER_WALLPAPER_OFFSET_X] ?: 0f).coerceIn(-1f, 1f),
             drawerWallpaperOffsetY = (prefs[Keys.DRAWER_WALLPAPER_OFFSET_Y] ?: 0f).coerceIn(-1f, 1f),
-            drawerScrimAlpha = (prefs[Keys.DRAWER_SCRIM_ALPHA] ?: 0.42f).coerceIn(0f, 1f),
+            drawerScrimAlpha = (prefs[Keys.DRAWER_SCRIM_ALPHA] ?: 0.35f).coerceIn(0f, 1f),
             drawerScrimTone = prefs[Keys.DRAWER_SCRIM_TONE].toEnumOrDefault(WallpaperScrimTone.AUTO),
             drawerWallpaperBlurDp = (prefs[Keys.DRAWER_WALLPAPER_BLUR_DP] ?: 0f).coerceIn(0f, 24f),
             drawerWallpaperOpacity = (prefs[Keys.DRAWER_WALLPAPER_OPACITY] ?: 1.0f).coerceIn(0.25f, 1.0f),
-            recentWallpaperIds = prefs[Keys.RECENT_WALLPAPER_IDS]
-                ?.split("\u001F")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.take(8)
-                .orEmpty(),
+            recentWallpaperIds = splitDelimitedCached(
+                raw = prefs[Keys.RECENT_WALLPAPER_IDS],
+                cache = lastRecentWallpapersPair,
+                limit = 8,
+            ) { lastRecentWallpapersPair = it },
             useWallpaperAccent = prefs[Keys.USE_WALLPAPER_ACCENT] ?: false,
             extractedAccentArgb = prefs[Keys.EXTRACTED_ACCENT_ARGB],
             extractedSecondaryArgb = prefs[Keys.EXTRACTED_SECONDARY_ARGB],
-            gradientVignetteEnabled = prefs[Keys.GRADIENT_VIGNETTE] ?: true,
-            textShadowEnabled = prefs[Keys.TEXT_SHADOW] ?: true,
+            gradientVignetteEnabled = prefs[Keys.GRADIENT_VIGNETTE] ?: false,
+            textShadowEnabled = prefs[Keys.TEXT_SHADOW] ?: false,
             starParticlesEnabled = prefs[Keys.STAR_PARTICLES] ?: false,
             twinkleEnabled = prefs[Keys.TWINKLE_EFFECT] ?: false,
-            glowEffectsEnabled = prefs[Keys.GLOW_EFFECTS] ?: true,
+            glowEffectsEnabled = prefs[Keys.GLOW_EFFECTS] ?: false,
             clockAnimationsEnabled = prefs[Keys.CLOCK_ANIMATIONS] ?: true,
             listAnimationsEnabled = prefs[Keys.LIST_ANIMATIONS] ?: true,
-            ambientBackgroundEffectsEnabled = prefs[Keys.AMBIENT_BG_EFFECTS] ?: true,
+            ambientBackgroundEffectsEnabled = prefs[Keys.AMBIENT_BG_EFFECTS] ?: false,
             homeClockStyle = prefs[Keys.HOME_CLOCK_STYLE].toEnumOrDefault(HomeClockStyle.INLINE),
             homeClockScale = (prefs[Keys.HOME_CLOCK_SCALE] ?: 1.0f).coerceIn(0.75f, 1.40f),
             homeDateFormat = prefs[Keys.HOME_DATE_FORMAT].toEnumOrDefault(HomeDateFormat.SHORT_UPPER),
@@ -222,20 +274,18 @@ class AetherPreferencesDataSource @Inject constructor(
             drawerShowRecentSection = prefs[Keys.DRAWER_SHOW_RECENT] ?: true,
             drawerShowFavoritesSection = prefs[Keys.DRAWER_SHOW_FAVORITES] ?: true,
             drawerShowCategories = prefs[Keys.DRAWER_SHOW_CATEGORIES] ?: false,
-            drawerCustomOrder = prefs[Keys.DRAWER_CUSTOM_ORDER]
-                ?.split("\u001F")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.distinct()
-                .orEmpty(),
+            drawerCustomOrder = splitDelimitedCached(
+                raw = prefs[Keys.DRAWER_CUSTOM_ORDER],
+                cache = lastDrawerCustomOrderPair,
+                distinct = true,
+            ) { lastDrawerCustomOrderPair = it },
             folderStyle = prefs[Keys.FOLDER_STYLE].toEnumOrDefault(FolderStyle.SQUIRCLE),
             folderIconPreviewMode = prefs[Keys.FOLDER_ICON_PREVIEW_MODE].toEnumOrDefault(FolderIconPreviewMode.GRID_2X2),
-            recentSearchQueries = prefs[Keys.RECENT_SEARCH_QUERIES]
-                ?.split("\u001F")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.take(8)
-                .orEmpty(),
+            recentSearchQueries = splitDelimitedCached(
+                raw = prefs[Keys.RECENT_SEARCH_QUERIES],
+                cache = lastRecentSearchPair,
+                limit = 8,
+            ) { lastRecentSearchPair = it },
             oneHandedMode = prefs[Keys.ONE_HANDED_MODE] ?: true,
             showIconsOnHome = prefs[Keys.SHOW_ICONS_ON_HOME] ?: true,
             reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
@@ -247,7 +297,7 @@ class AetherPreferencesDataSource @Inject constructor(
             animationIntensity = prefs[Keys.ANIMATION_INTENSITY].toEnumOrDefault(AnimationIntensity.SMOOTH),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
-    }
+    }.distinctUntilChanged()
 
     suspend fun getSnapshot(): LauncherPreferences = preferences.first()
 
@@ -307,6 +357,54 @@ class AetherPreferencesDataSource @Inject constructor(
             if (fontFamily != AppFontFamily.CUSTOM) {
                 dst.remove(Keys.ACTIVE_MANAGED_FONT_ID)
             }
+        }
+    }
+
+    suspend fun setClockFontFamily(fontFamily: AppFontFamily?) {
+        context.aetherDataStore.edit { dst ->
+            if (fontFamily == null) dst.remove(Keys.CLOCK_FONT_FAMILY)
+            else dst[Keys.CLOCK_FONT_FAMILY] = fontFamily.name
+        }
+    }
+
+    suspend fun setHeadingFontFamily(fontFamily: AppFontFamily?) {
+        context.aetherDataStore.edit { dst ->
+            if (fontFamily == null) dst.remove(Keys.HEADING_FONT_FAMILY)
+            else dst[Keys.HEADING_FONT_FAMILY] = fontFamily.name
+        }
+    }
+
+    suspend fun setUiFontFamily(fontFamily: AppFontFamily?) {
+        context.aetherDataStore.edit { dst ->
+            if (fontFamily == null) dst.remove(Keys.UI_FONT_FAMILY)
+            else dst[Keys.UI_FONT_FAMILY] = fontFamily.name
+        }
+    }
+
+    suspend fun resetAppearanceToDefaults() {
+        context.aetherDataStore.edit { dst ->
+            dst[Keys.ICON_PACK_MODE] = IconPackMode.AETHER_MONOCHROME.name
+            dst[Keys.ICON_MASK_SHAPE] = IconMaskShape.SQUIRCLE.name
+            dst[Keys.ICON_LABEL_SCALE] = 1.0f
+            dst.remove(Keys.ICON_PACK_PACKAGE)
+            dst.remove(Keys.ICON_OVERRIDES_JSON)
+            dst[Keys.FONT_FAMILY] = AppFontFamily.PLUS_JAKARTA_SANS.name
+            dst.remove(Keys.CLOCK_FONT_FAMILY)
+            dst.remove(Keys.HEADING_FONT_FAMILY)
+            dst.remove(Keys.UI_FONT_FAMILY)
+            dst[Keys.FONT_APPLY_SCOPE] = FontApplyScope.ALL.name
+            dst[Keys.FONT_WEIGHT] = AppFontWeight.REGULAR.name
+            dst[Keys.HOME_CLOCK_STYLE] = HomeClockStyle.INLINE.name
+            dst[Keys.HOME_CLOCK_SCALE] = 1.0f
+            dst[Keys.HOME_DATE_FORMAT] = HomeDateFormat.SHORT_UPPER.name
+            dst[Keys.HOME_ICON_SIZE_DP] = 40
+            dst[Keys.HOME_ROW_SPACING_DP] = 2
+            dst[Keys.DRAWER_ICON_SIZE_DP] = 40
+            dst[Keys.DRAWER_LABEL_SCALE] = 1.0f
+            dst[Keys.DRAWER_SECTION_SPACING_DP] = 16
+            dst[Keys.SHOW_ICONS_ON_HOME] = true
+            dst[Keys.HOME_SHOW_LABELS] = true
+            dst[Keys.DRAWER_SHOW_LABELS] = true
         }
     }
 

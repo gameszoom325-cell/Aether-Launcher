@@ -79,11 +79,7 @@ internal fun IconsCustomizerPane(
     onBack: () -> Unit,
 ) {
     val prefs = state.prefs
-    val activeShape = when (prefs.iconMaskShape) {
-        IconMaskShape.SQUIRCLE -> RoundedCornerShape(16.dp)
-        IconMaskShape.CIRCLE -> CircleShape
-        IconMaskShape.SHARP -> RectangleShape
-    }
+    val activeShape = prefs.iconMaskShape.toComposeShape()
     val sampleIcons = listOf(
         Triple(DsR.drawable.ic_aether_apps, "Drawer", AetherThemeTokens.colors.accent),
         Triple(DsR.drawable.ic_aether_search, "Search", AetherThemeTokens.colors.cyan),
@@ -93,8 +89,6 @@ internal fun IconsCustomizerPane(
 
     var showAppPickerForOverride by remember { mutableStateOf(false) }
     var overrideAppTarget by remember { mutableStateOf<AppEntry?>(null) }
-
-    LaunchedEffect(Unit) { viewModel.refreshInstalledIconPacks() }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AetherTopBar(
@@ -119,46 +113,22 @@ internal fun IconsCustomizerPane(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = AetherSpacing.PageMargin),
         ) {
-            // Live interactive preview strip
+            // Live interactive preview strip showing active icon style + shape
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                AetherColors.Indigo.copy(alpha = 0.16f),
-                                Color.Transparent,
-                            ),
-                        ),
-                    )
-                    .padding(vertical = 24.dp),
+                    .padding(vertical = 22.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                sampleIcons.forEach { (iconRes, label, color) ->
+                sampleIcons.forEach { (_, label, _) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clip(activeShape)
-                                .background(
-                                    if (prefs.iconPackMode == IconPackMode.AETHER_MONOCHROME) {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    } else {
-                                        color.copy(alpha = 0.22f)
-                                    },
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                painter = painterResource(iconRes),
-                                contentDescription = label,
-                                tint = if (prefs.iconPackMode == IconPackMode.AETHER_MONOCHROME) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else color,
-                                modifier = Modifier.size(24.dp),
-                            )
-                        }
+                        StyleBadgePreviewGlyph(
+                            mode = prefs.iconPackMode,
+                            shape = activeShape,
+                            letter = label.first().uppercase(),
+                            sizeDp = 50,
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = label,
@@ -175,19 +145,43 @@ internal fun IconsCustomizerPane(
             AetherHairlineDivider()
             Spacer(modifier = Modifier.height(14.dp))
 
-            AetherSectionHeader(title = "Style")
-            val modes = IconPackMode.entries
-            AetherSegmentedControl(
-                options = persistentListOf("Monochrome", "Adaptive Color"),
-                selectedIndex = modes.indexOf(prefs.iconPackMode).coerceAtLeast(0),
-                onSelect = { idx -> viewModel.setIconPackMode(modes[idx]) },
-            )
+            AetherSectionHeader(title = "Icon Style", trailingMono = prefs.iconPackMode.label)
+            IconPackMode.entries.forEach { mode ->
+                val selected = prefs.iconPackMode == mode
+                AetherSettingsRow(
+                    title = mode.label,
+                    subtitle = mode.subtitle,
+                    onClick = { viewModel.setIconPackMode(mode) },
+                    trailingContent = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            StyleBadgePreviewGlyph(
+                                mode = mode,
+                                shape = activeShape,
+                                letter = "A",
+                                sizeDp = 28,
+                            )
+                            if (selected) {
+                                Icon(
+                                    painter = painterResource(DsR.drawable.ic_aether_check),
+                                    contentDescription = "Selected",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    },
+                )
+                AetherHairlineDivider()
+            }
 
-            Spacer(modifier = Modifier.height(18.dp))
-            AetherSectionHeader(title = "Shape")
+            Spacer(modifier = Modifier.height(16.dp))
+            AetherSectionHeader(title = "Shape", trailingMono = prefs.iconMaskShape.label)
             val shapes = IconMaskShape.entries
             AetherSegmentedControl(
-                options = persistentListOf("Squircle", "Circle", "Sharp"),
+                options = persistentListOf("Squircle", "Rounded", "Circle", "Sharp"),
                 selectedIndex = shapes.indexOf(prefs.iconMaskShape).coerceAtLeast(0),
                 onSelect = { idx -> viewModel.setIconMaskShape(shapes[idx]) },
             )
@@ -285,6 +279,9 @@ internal fun IconsCustomizerPane(
             )
 
             AetherHairlineDivider()
+            var isDraggingScale by remember { mutableStateOf(false) }
+            var draftLabelScale by remember(prefs.iconLabelScale) { mutableStateOf(prefs.iconLabelScale) }
+            val shownScale = if (isDraggingScale) draftLabelScale else prefs.iconLabelScale
             Column(modifier = Modifier.padding(vertical = 14.dp, horizontal = 4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -297,14 +294,21 @@ internal fun IconsCustomizerPane(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "${(prefs.iconLabelScale * 100).toInt()}%",
+                        text = "${(shownScale * 100).toInt()}%",
                         style = AetherThemeTokens.extraTypography.monoSmall,
                         color = AetherThemeTokens.colors.cyan,
                     )
                 }
                 Slider(
-                    value = prefs.iconLabelScale,
-                    onValueChange = viewModel::setIconLabelScale,
+                    value = shownScale,
+                    onValueChange = {
+                        isDraggingScale = true
+                        draftLabelScale = it
+                    },
+                    onValueChangeFinished = {
+                        isDraggingScale = false
+                        viewModel.setIconLabelScale(draftLabelScale)
+                    },
                     valueRange = 0.85f..1.25f,
                     colors = SliderDefaults.colors(
                         thumbColor = AetherThemeTokens.colors.cyan,

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,7 +76,7 @@ import app.aether.core.model.AppEntry
 import app.aether.core.model.FolderInfo
 import kotlinx.collections.immutable.ImmutableList
 
-private val AURORA_SCRIM = Color(0xFF040814)
+private val AURORA_SCRIM = Color(0xFF000000)
 
 /**
  * Redesigned Aether Aurora Folder Sheet — open velvety navy surface,
@@ -107,12 +109,21 @@ fun FolderBottomSheetOverlay(
     var reorderMode by remember { mutableStateOf(false) }
     val dragOffsetY = remember { Animatable(0f) }
 
+    BackHandler(enabled = showRename || showAddPicker || reorderMode) {
+        when {
+            showRename -> showRename = false
+            showAddPicker -> showAddPicker = false
+            reorderMode -> reorderMode = false
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(AURORA_SCRIM.copy(alpha = 0.64f))
             .clickable(onClick = onDismiss)
             .safeDrawingPadding()
+            .imePadding()
             .padding(horizontal = AetherSpacing.PageMargin, vertical = AetherSpacing.Md),
         contentAlignment = Alignment.BottomCenter,
     ) {
@@ -449,6 +460,7 @@ fun FolderBottomSheetOverlay(
                 .background(AURORA_SCRIM.copy(alpha = 0.72f))
                 .clickable { showAddPicker = false }
                 .safeDrawingPadding()
+                .imePadding()
                 .padding(AetherSpacing.PageMargin),
             contentAlignment = Alignment.BottomCenter,
         ) {
@@ -531,6 +543,8 @@ fun FolderNameDialog(
             .fillMaxSize()
             .background(AURORA_SCRIM.copy(alpha = 0.72f))
             .clickable(onClick = onDismiss)
+            .safeDrawingPadding()
+            .imePadding()
             .padding(AetherSpacing.Lg),
         contentAlignment = Alignment.Center,
     ) {

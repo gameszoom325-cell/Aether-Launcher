@@ -111,7 +111,13 @@ class AndroidIconPackManager @Inject constructor(
             val d = loadDrawableByNameInternal(pack, packPackage, name) ?: continue
             drawableToBitmap(d, sizePx)?.let { result.add(it) }
         }
-        if (result.isNotEmpty()) previewCache[packPackage] = result
+        if (result.isNotEmpty()) {
+            if (previewCache.size >= MAX_PREVIEW_PACKS) {
+                val oldestKey = previewCache.keys().nextElement()
+                previewCache.remove(oldestKey)
+            }
+            previewCache[packPackage] = result
+        }
         result
     }
 
@@ -217,4 +223,8 @@ class AndroidIconPackManager @Inject constructor(
         drawable.draw(canvas)
         bmp
     }.getOrNull()
+
+    companion object {
+        private const val MAX_PREVIEW_PACKS = 6
+    }
 }

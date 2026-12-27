@@ -81,6 +81,7 @@ enum class AetherFontOption {
     PLUS_JAKARTA_SANS,
     SATOSHI,
     SYSTEM,
+    ROBOTO,
     SPACE_GROTESK,
     OUTFIT,
     SORA,
@@ -106,6 +107,7 @@ fun AetherFontOption.toDisplayFontFamily(customFont: FontFamily? = null): FontFa
     AetherFontOption.PLUS_JAKARTA_SANS -> PlusJakartaSansFamily
     AetherFontOption.SATOSHI -> SatoshiFamily
     AetherFontOption.SYSTEM -> FontFamily.SansSerif
+    AetherFontOption.ROBOTO -> FontFamily.SansSerif
     AetherFontOption.SPACE_GROTESK -> SpaceGroteskFamily
     AetherFontOption.OUTFIT -> OutfitFamily
     AetherFontOption.SORA -> SoraFamily
@@ -200,11 +202,17 @@ fun buildAetherExtraTypography(
     clockOnly: Boolean,
     customFont: FontFamily? = null,
     selectedWeight: FontWeight = FontWeight.Medium,
+    clockFontOption: AetherFontOption? = null,
+    headingFontOption: AetherFontOption? = null,
+    bodyFontOption: AetherFontOption? = null,
 ): AetherExtraTypography {
-    val display = fontOption.toDisplayFontFamily(customFont)
-    val body = fontOption.toBodyFontFamily(clockOnly, customFont)
+    val effectiveClock = clockFontOption ?: fontOption
+    val effectiveHeading = headingFontOption ?: fontOption
+    val display = effectiveClock.toDisplayFontFamily(customFont)
+    val headingDisplay = effectiveHeading.toDisplayFontFamily(customFont)
+    val body = bodyFontOption?.toDisplayFontFamily(customFont) ?: fontOption.toBodyFontFamily(clockOnly, customFont)
 
-    val clockSize = when (fontOption) {
+    val clockSize = when (effectiveClock) {
         AetherFontOption.JERSEY_15 -> 78.sp
         AetherFontOption.GRENZE_GOTISCH -> 68.sp
         AetherFontOption.METAL_MANIA -> 66.sp
@@ -215,19 +223,20 @@ fun buildAetherExtraTypography(
         AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES -> 50.sp
         else -> 64.sp
     }
-    val clockLineHeight = when (fontOption) {
+    val clockLineHeight = when (effectiveClock) {
         AetherFontOption.PLAYWRITE_FR_TRAD_GUIDES -> 70.sp
         AetherFontOption.JERSEY_15 -> 78.sp
         AetherFontOption.GRENZE_GOTISCH -> 74.sp
         else -> 68.sp
     }
-    val clockTracking = when (fontOption) {
+    val clockTracking = when (effectiveClock) {
         AetherFontOption.PLUS_JAKARTA_SANS,
         AetherFontOption.SATOSHI,
         AetherFontOption.AETHER_DEFAULT,
         AetherFontOption.OUTFIT,
         AetherFontOption.SPACE_GROTESK -> (-2.0).sp
-        AetherFontOption.SYSTEM -> (-1.6).sp
+        AetherFontOption.SYSTEM,
+        AetherFontOption.ROBOTO -> (-1.6).sp
         AetherFontOption.JERSEY_15 -> 1.0.sp
         AetherFontOption.JETBRAINS_MONO -> (-1.0).sp
         else -> (-0.5).sp
@@ -236,7 +245,7 @@ fun buildAetherExtraTypography(
 
     return AetherExtraTypography(
         displayLargeTall = TextStyle(
-            fontFamily = display,
+            fontFamily = headingDisplay,
             fontWeight = selectedWeight,
             fontSize = 46.sp,
             lineHeight = 52.sp,
@@ -289,9 +298,11 @@ fun buildAetherTypography(
     clockOnly: Boolean,
     customFont: FontFamily? = null,
     selectedWeight: FontWeight = FontWeight.Medium,
+    headingFontOption: AetherFontOption? = null,
+    bodyFontOption: AetherFontOption? = null,
 ): Typography {
-    val display = fontOption.toDisplayFontFamily(customFont)
-    val body = fontOption.toBodyFontFamily(clockOnly, customFont)
+    val display = (headingFontOption ?: fontOption).toDisplayFontFamily(customFont)
+    val body = bodyFontOption?.toDisplayFontFamily(customFont) ?: fontOption.toBodyFontFamily(clockOnly, customFont)
     val bump = when {
         clockOnly -> 0f
         fontOption == AetherFontOption.JERSEY_15 -> 2.5f

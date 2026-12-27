@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 data class NotificationDotState(
     val countsByPackage: Map<String, Int> = emptyMap(),
@@ -48,45 +51,66 @@ object NotificationBadgeStore {
 
 /**
  * Fully optional NotificationListenerService exposing unread package counts for
- * minimal mineral-slate dots on Home and Drawer. Never reads/stores message text to disk.
- * Dispatches Binder IPC off the main thread to avoid jank during burst notifications.
+ * minimal dots on Home and Drawer. Never reads/stores message text to disk.
+ * Coalesces rapid OS notification bursts (media scrubbers, download progress, chat floods)
+ * into a single off-main-thread Binder query per 350ms window with zero polling or wake locks.
  */
 class AetherNotificationListenerService : NotificationListenerService() {
 
-    private val worker = Executors.newSingleThreadExecutor { r ->
+    private val worker: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "aether-notif-worker").apply { isDaemon = true }
     }
+    private val refreshScheduled = AtomicBoolean(false)
 
     override fun onListenerConnected() {
         super.onListenerConnected()
-        scheduleRefresh()
+        scheduleRefresh(immediate = true)
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
+        refreshScheduled.set(false)
         NotificationBadgeStore.clear()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        scheduleRefresh()
+        scheduleRefresh(immediate = false)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        scheduleRefresh()
+        scheduleRefresh(immediate = false)
     }
 
     override fun onDestroy() {
+        refreshScheduled.set(false)
         worker.shutdownNow()
         super.onDestroy()
     }
 
-    private fun scheduleRefresh() {
+    private fun scheduleRefresh(immediate: Boolean) {
         if (worker.isShutdown) return
-        worker.execute { publishCurrentCounts() }
+        if (!immediate && !refreshScheduled.compareAndSet(false, true)) return
+        val delayMs = if (immediate) 0L else REFRESH_COALESCE_MS
+        runCatching {
+            worker.schedule(
+                {
+                    refreshScheduled.set(false)
+                    publishCurrentCounts()
+                },
+                delayMs,
+                TimeUnit.MILLISECONDS,
+            )
+        }.onFailure {
+            refreshScheduled.set(false)
+        }
     }
 
     private fun publishCurrentCounts() {
         val active = runCatching { activeNotifications }.getOrNull() ?: return
+        if (active.isEmpty()) {
+            NotificationBadgeStore.clear()
+            return
+        }
         val counts = HashMap<String, Int>(active.size)
         for (sbn in active) {
             if (sbn.isOngoing) continue
@@ -95,6 +119,14 @@ class AetherNotificationListenerService : NotificationListenerService() {
             if (sbn.packageName == packageName) continue
             counts[sbn.packageName] = (counts[sbn.packageName] ?: 0) + 1
         }
-        NotificationBadgeStore.update(counts)
+        if (counts.isEmpty()) {
+            NotificationBadgeStore.clear()
+        } else {
+            NotificationBadgeStore.update(counts)
+        }
+    }
+
+    companion object {
+        private const val REFRESH_COALESCE_MS = 350L
     }
 }

@@ -72,10 +72,12 @@ fun AetherAmbientEffectsOverlay(
     isDarkBackdrop: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val needsLoop = !config.reduceAnimations && (config.starParticlesEnabled || config.twinkleEnabled)
+    val isResumed = rememberIsLifecycleResumed()
+    val needsLoop = isResumed && !config.reduceAnimations && (config.starParticlesEnabled || config.twinkleEnabled)
 
-    // Static cached atmospheric wash & Aurora clock glow (zero frame cost!)
+    // Static cached subtle monochrome wash (zero frame cost!)
     if (config.ambientBackgroundEffectsEnabled || config.glowEffectsEnabled) {
+        val washTint = if (isDarkBackdrop) Color.White else Color.Black
         Spacer(
             modifier = modifier
                 .fillMaxSize()
@@ -83,7 +85,7 @@ fun AetherAmbientEffectsOverlay(
                     val m = max(size.width, size.height)
                     val topAura = if (config.ambientBackgroundEffectsEnabled) {
                         Brush.verticalGradient(
-                            0f to AetherColors.Cobalt.copy(alpha = if (isDarkBackdrop) 0.06f else 0.03f),
+                            0f to washTint.copy(alpha = if (isDarkBackdrop) 0.04f else 0.025f),
                             0.22f to Color.Transparent,
                         )
                     } else null
@@ -91,7 +93,7 @@ fun AetherAmbientEffectsOverlay(
                     val clockGlow = if (config.glowEffectsEnabled) {
                         Brush.radialGradient(
                             colors = listOf(
-                                AetherColors.Cobalt.copy(alpha = if (isDarkBackdrop) 0.08f else 0.04f),
+                                washTint.copy(alpha = if (isDarkBackdrop) 0.05f else 0.03f),
                                 Color.Transparent,
                             ),
                             center = Offset(size.width * 0.24f, size.height * 0.16f),
@@ -124,8 +126,8 @@ fun AetherAmbientEffectsOverlay(
         null
     }
 
-    val starTint = if (isDarkBackdrop) Color(0xFFE0E7FF) else Color(0xFF3730A3)
-    val twinkleTint = if (isDarkBackdrop) Color(0xFF67E8F9) else Color(0xFF4F46E5)
+    val starTint = if (isDarkBackdrop) Color(0xFFE5E5E5) else Color(0xFF262626)
+    val twinkleTint = if (isDarkBackdrop) Color(0xFFFFFFFF) else Color(0xFF0A0A0A)
     val stars = remember { SHARED_STAR_SEEDS }
 
     Canvas(modifier = modifier.fillMaxSize()) {

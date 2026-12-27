@@ -101,6 +101,7 @@ private fun AppFontFamily.toFontOption(): AetherFontOption = when (this) {
     AppFontFamily.PLUS_JAKARTA_SANS -> AetherFontOption.PLUS_JAKARTA_SANS
     AppFontFamily.SATOSHI -> AetherFontOption.SATOSHI
     AppFontFamily.SYSTEM -> AetherFontOption.SYSTEM
+    AppFontFamily.ROBOTO -> AetherFontOption.ROBOTO
     AppFontFamily.SPACE_GROTESK -> AetherFontOption.SPACE_GROTESK
     AppFontFamily.OUTFIT -> AetherFontOption.OUTFIT
     AppFontFamily.SORA -> AetherFontOption.SORA

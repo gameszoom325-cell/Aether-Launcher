@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -150,8 +153,8 @@ fun AppDrawerScreen(
     val effectiveScrim = if (useSame) (prefs.scrimAlpha + 0.38f).coerceAtMost(0.84f) else prefs.drawerScrimAlpha
     val isDarkBackdrop = rememberEffectiveDarkBackdrop(effectiveTone, isDarkTheme)
 
-    val primaryInk = if (isDarkBackdrop) Color(0xFFF5F7FA) else Color(0xFF09090B)
-    val secondaryInk = if (isDarkBackdrop) Color(0xFF9CA3AF) else Color(0xFF52525B)
+    val primaryInk = if (isDarkBackdrop) Color(0xFFFFFFFF) else Color(0xFF0A0A0A)
+    val secondaryInk = if (isDarkBackdrop) Color(0xFFA3A3A3) else Color(0xFF525252)
     val iconSize = prefs.drawerIconSizeDp.dp
     val showLabels = prefs.drawerShowLabels
     val isGrid = prefs.drawerLayoutMode == DrawerLayoutMode.GRID
@@ -183,13 +186,14 @@ fun AppDrawerScreen(
             offsetY = if (useSame) prefs.wallpaperOffsetY else prefs.drawerWallpaperOffsetY,
             scrimAlpha = effectiveScrim,
             scrimTone = effectiveTone,
-            gradientVignetteEnabled = true,
+            gradientVignetteEnabled = prefs.gradientVignetteEnabled,
             blurDp = if (useSame) prefs.wallpaperBlurDp.coerceAtLeast(0f) else prefs.drawerWallpaperBlurDp,
             opacity = if (useSame) prefs.wallpaperOpacity else prefs.drawerWallpaperOpacity,
         )
     }
 
     var activeRailLetter by remember { mutableStateOf<String?>(null) }
+    var railScrollJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var contextApp by remember { mutableStateOf<AppEntry?>(null) }
 
     BackHandler(enabled = contextApp != null || state.query.isNotEmpty() || state.showHiddenVault) {
@@ -211,7 +215,8 @@ fun AppDrawerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding(),
+                .safeDrawingPadding()
+                .imePadding(),
         ) {
             // Top search bar + Layout toggle + Vault toggle
             Row(
@@ -408,7 +413,8 @@ fun AppDrawerScreen(
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
                                 state.sectionIndexByLetter[letter]?.let { targetIdx ->
-                                    scope.launch { listState.scrollToItem(targetIdx) }
+                                    railScrollJob?.cancel()
+                                    railScrollJob = scope.launch { listState.scrollToItem(targetIdx) }
                                 }
                             }
                         },
@@ -425,7 +431,7 @@ fun AppDrawerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = AetherSpacing.PageMargin, vertical = 12.dp),
+                    .padding(horizontal = AetherSpacing.PageMargin, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -433,9 +439,10 @@ fun AppDrawerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button) { viewModel.toggleHiddenVault() }
-                        .padding(vertical = 4.dp, horizontal = 4.dp),
+                        .padding(horizontal = 6.dp),
                 ) {
                     Icon(
                         painter = painterResource(DsR.drawable.ic_aether_lock),
@@ -453,21 +460,32 @@ fun AppDrawerScreen(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (!state.showHiddenVault) {
-                        Text(
-                            text = "Sort: ${prefs.drawerSortMode.label}",
-                            style = AetherThemeTokens.extraTypography.monoSmall,
-                            color = AetherThemeTokens.colors.lavender,
+                        val sortLabel = if (prefs.drawerShowCategories && prefs.drawerSortMode != DrawerSortMode.CUSTOM) {
+                            "Sort: ${prefs.drawerSortMode.label} · Cat."
+                        } else {
+                            "Sort: ${prefs.drawerSortMode.label}"
+                        }
+                        Box(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .clickable(role = Role.Button) {
                                     if (state.hapticGesturesEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.cycleSortMode()
                                 }
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                        )
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = sortLabel,
+                                style = AetherThemeTokens.extraTypography.monoSmall,
+                                color = AetherThemeTokens.colors.lavender,
+                                maxLines = 1,
+                            )
+                        }
                     }
                     Text(
                         text = "${state.totalAppCount} apps",
@@ -509,7 +527,7 @@ fun AppDrawerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF040814).copy(alpha = 0.65f))
+                    .background(Color(0xFF000000).copy(alpha = 0.72f))
                     .clickable { contextApp = null }
                     .safeDrawingPadding()
                     .padding(AetherSpacing.PageMargin),
@@ -529,6 +547,12 @@ fun AppDrawerScreen(
                     },
                     modifier = Modifier.clickable(enabled = false) {},
                 ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                     AetherSettingsRow(
                         title = if (app.isPinnedHome) "Unpin from home" else "Pin to home",
                         leadingIconRes = DsR.drawable.ic_aether_pin,
@@ -660,6 +684,7 @@ fun AppDrawerScreen(
                             contextApp = null
                         },
                     )
+                    }
                 }
             }
         }
@@ -869,6 +894,9 @@ private fun AlphabeticalDrawerList(
                             onLongClick = { onLongClick(app) },
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                    repeat((4 - recentRow.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -1130,6 +1158,7 @@ private fun AlphabetRail(
             .semantics { contentDescription = "Alphabet index" }
             .onSizeChanged { if (it.height > 0) railHeightPx = it.height.toFloat() }
             .pointerInput(letters) {
+                if (letters.isEmpty()) return@pointerInput
                 detectTapGestures { offset ->
                     val idx = ((offset.y / railHeightPx) * letters.size).toInt().coerceIn(0, letters.lastIndex)
                     onSelectLetter(letters[idx])
@@ -1137,6 +1166,7 @@ private fun AlphabetRail(
                 }
             }
             .pointerInput(letters) {
+                if (letters.isEmpty()) return@pointerInput
                 detectDragGestures(
                     onDragStart = { offset ->
                         val idx = ((offset.y / railHeightPx) * letters.size).toInt().coerceIn(0, letters.lastIndex)

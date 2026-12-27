@@ -137,36 +137,64 @@ internal fun WallpaperCustomizerPane(
     val activeScrim = if (!isDrawer) prefs.scrimAlpha else if (useSame) (prefs.scrimAlpha + 0.27f).coerceAtMost(0.84f) else prefs.drawerScrimAlpha
     val activeBlur = if (!isDrawer || useSame) prefs.wallpaperBlurDp else prefs.drawerWallpaperBlurDp
     val activeOpacity = if (!isDrawer || useSame) prefs.wallpaperOpacity else prefs.drawerWallpaperOpacity
+    val activeZoom = if (!isDrawer || useSame) prefs.wallpaperZoom else prefs.drawerWallpaperZoom
+    val activeOffsetX = if (!isDrawer || useSame) prefs.wallpaperOffsetX else prefs.drawerWallpaperOffsetX
+    val activeOffsetY = if (!isDrawer || useSame) prefs.wallpaperOffsetY else prefs.drawerWallpaperOffsetY
     val isDarkBackdrop = rememberEffectiveDarkBackdrop(activeTone, isDarkTheme)
 
+    var draftBlur by remember(target, activeBlur) { mutableStateOf(activeBlur) }
+    var draftScrim by remember(target, activeScrim) { mutableStateOf(activeScrim) }
+    var draftOpacity by remember(target, activeOpacity) { mutableStateOf(activeOpacity) }
+
     val previewConfig = remember(
-        activeWallpaperId, activeBmp, activeScale, activeScrim, activeTone, activeBlur, activeOpacity, isDrawer, useSame, prefs,
+        activeWallpaperId,
+        activeBmp,
+        activeScale,
+        draftScrim,
+        activeTone,
+        draftBlur,
+        draftOpacity,
+        activeZoom,
+        activeOffsetX,
+        activeOffsetY,
+        prefs.gradientVignetteEnabled,
     ) {
         WallpaperLayerConfig(
             wallpaperId = activeWallpaperId,
             customBitmap = activeBmp,
             scaleMode = activeScale,
-            zoom = if (!isDrawer || useSame) prefs.wallpaperZoom else prefs.drawerWallpaperZoom,
-            offsetX = if (!isDrawer || useSame) prefs.wallpaperOffsetX else prefs.drawerWallpaperOffsetX,
-            offsetY = if (!isDrawer || useSame) prefs.wallpaperOffsetY else prefs.drawerWallpaperOffsetY,
-            scrimAlpha = activeScrim,
+            zoom = activeZoom,
+            offsetX = activeOffsetX,
+            offsetY = activeOffsetY,
+            scrimAlpha = draftScrim,
             scrimTone = activeTone,
             gradientVignetteEnabled = prefs.gradientVignetteEnabled,
-            blurDp = activeBlur,
-            opacity = activeOpacity,
+            blurDp = draftBlur,
+            opacity = draftOpacity,
         )
     }
 
+    val context = androidx.compose.ui.platform.LocalContext.current
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) viewModel.stageGalleryWallpaperForPreview(uri, target = target)
+        if (uri != null) {
+            viewModel.stageGalleryWallpaperForPreview(uri, target = target)
+        }
     }
 
     val docFallbackLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
-        if (uri != null) viewModel.stageGalleryWallpaperForPreview(uri, target = target)
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            viewModel.stageGalleryWallpaperForPreview(uri, target = target)
+        }
     }
 
     val libraryById = remember(state.wallpaperLibrary) {
@@ -255,7 +283,7 @@ internal fun WallpaperCustomizerPane(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
                                 0.58f to Color.Transparent,
-                                1f to Color(0xFF040814).copy(alpha = 0.58f),
+                                1f to Color(0xFF000000).copy(alpha = 0.58f),
                             ),
                         ),
                 )
@@ -271,8 +299,8 @@ internal fun WallpaperCustomizerPane(
                             hoursText = "09",
                             minutesText = "41",
                             dateText = "SAT · DEC 26",
-                            primaryColor = if (isDarkBackdrop) Color(0xFFF4F7FF) else Color(0xFF0B1229),
-                            secondaryColor = if (isDarkBackdrop) Color(0xFFC4B5FD) else Color(0xFF42517A),
+                            primaryColor = if (isDarkBackdrop) Color(0xFFFFFFFF) else Color(0xFF0A0A0A),
+                            secondaryColor = if (isDarkBackdrop) Color(0xFFA3A3A3) else Color(0xFF525252),
                             animationsEnabled = prefs.clockAnimationsEnabled && !prefs.reduceAnimations,
                             textShadowEnabled = prefs.textShadowEnabled && activeWallpaperId != WallpaperPresets.SOLID,
                             isDarkBackdrop = isDarkBackdrop,
@@ -285,7 +313,7 @@ internal fun WallpaperCustomizerPane(
                                     style = if (idx == 0) AetherThemeTokens.extraTypography.monoSmall
                                     else MaterialTheme.typography.titleMedium,
                                     color = if (idx == 0) AetherThemeTokens.colors.cyan
-                                    else if (isDarkBackdrop) Color(0xFFF4F7FF) else Color(0xFF0B1229),
+                                    else if (isDarkBackdrop) Color(0xFFFFFFFF) else Color(0xFF0A0A0A),
                                 )
                             }
                         }
@@ -422,29 +450,32 @@ internal fun WallpaperCustomizerPane(
                 )
                 AppearanceSliderRow(
                     label = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Background blur" else "Background blur (Android 12+)",
-                    value = activeBlur,
+                    value = draftBlur,
                     range = 0f..24f,
-                    valueText = "${activeBlur.toInt()} dp",
-                    onValueChange = { blur ->
-                        viewModel.setWallpaperAppearance(target, blur, activeScrim, activeOpacity, activeToneEnum)
+                    valueText = "${draftBlur.toInt()} dp",
+                    onValueChange = { draftBlur = it },
+                    onValueChangeFinished = {
+                        viewModel.setWallpaperAppearance(target, draftBlur, draftScrim, draftOpacity, activeToneEnum)
                     },
                 )
                 AppearanceSliderRow(
                     label = "Background dimming",
-                    value = activeScrim,
+                    value = draftScrim,
                     range = 0f..0.95f,
-                    valueText = "${(activeScrim * 100).toInt()}%",
-                    onValueChange = { dim ->
-                        viewModel.setWallpaperAppearance(target, activeBlur, dim, activeOpacity, activeToneEnum)
+                    valueText = "${(draftScrim * 100).toInt()}%",
+                    onValueChange = { draftScrim = it },
+                    onValueChangeFinished = {
+                        viewModel.setWallpaperAppearance(target, draftBlur, draftScrim, draftOpacity, activeToneEnum)
                     },
                 )
                 AppearanceSliderRow(
                     label = "Wallpaper opacity",
-                    value = activeOpacity,
+                    value = draftOpacity,
                     range = 0.25f..1.0f,
-                    valueText = "${(activeOpacity * 100).toInt()}%",
-                    onValueChange = { op ->
-                        viewModel.setWallpaperAppearance(target, activeBlur, activeScrim, op, activeToneEnum)
+                    valueText = "${(draftOpacity * 100).toInt()}%",
+                    onValueChange = { draftOpacity = it },
+                    onValueChangeFinished = {
+                        viewModel.setWallpaperAppearance(target, draftBlur, draftScrim, draftOpacity, activeToneEnum)
                     },
                 )
             }
@@ -477,7 +508,7 @@ internal fun WallpaperCustomizerPane(
             )
             if (prefs.useWallpaperAccent) {
                 Text(
-                    text = "Restore default Cobalt accent",
+                    text = "Restore default Monochrome accent",
                     style = MaterialTheme.typography.labelLarge,
                     color = AetherThemeTokens.colors.cyan,
                     modifier = Modifier
@@ -674,6 +705,7 @@ private fun AppearanceSliderRow(
     range: ClosedFloatingPointRange<Float>,
     valueText: String,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Row(
@@ -694,6 +726,7 @@ private fun AppearanceSliderRow(
         Slider(
             value = value,
             onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             valueRange = range,
             colors = SliderDefaults.colors(
                 thumbColor = AetherThemeTokens.colors.accent,

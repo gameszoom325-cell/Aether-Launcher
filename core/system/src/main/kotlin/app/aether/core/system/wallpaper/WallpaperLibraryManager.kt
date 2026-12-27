@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
@@ -338,28 +339,47 @@ class WallpaperLibraryManager @Inject constructor(
         fullBitmapCache[path]?.takeIf { !it.isRecycled }?.let { return@withContext it }
         val file = File(path)
         if (!file.exists() || !file.isFile) return@withContext null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-        val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sampleSize
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val bmp = try {
-            BitmapFactory.decodeFile(file.absolutePath, opts)
-        } catch (_: OutOfMemoryError) {
-            runCatching {
-                BitmapFactory.decodeFile(
-                    file.absolutePath,
-                    BitmapFactory.Options().apply {
-                        inSampleSize = sampleSize * 2
-                        inPreferredConfig = Bitmap.Config.RGB_565
-                    },
-                )
-            }.getOrNull()
-        } catch (_: Throwable) {
-            null
+
+        val bmp = runCatching {
+            val source = ImageDecoder.createSource(file)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.isMutableRequired = false
+                val w = info.size.width
+                val h = info.size.height
+                val longest = max(w, h)
+                if (longest > maxEdgePx && maxEdgePx > 0) {
+                    val ratio = maxEdgePx.toFloat() / longest.toFloat()
+                    decoder.setTargetSize(
+                        (w * ratio).toInt().coerceAtLeast(1),
+                        (h * ratio).toInt().coerceAtLeast(1),
+                    )
+                }
+            }
+        }.getOrNull() ?: run {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+            val sampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            try {
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+            } catch (_: OutOfMemoryError) {
+                runCatching {
+                    BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply {
+                            inSampleSize = sampleSize * 2
+                            inPreferredConfig = Bitmap.Config.RGB_565
+                        },
+                    )
+                }.getOrNull()
+            } catch (_: Throwable) {
+                null
+            }
         }
         if (bmp != null) fullBitmapCache[path] = bmp
         bmp
@@ -630,8 +650,8 @@ class WallpaperLibraryManager @Inject constructor(
 
     companion object {
         private const val THUMB_MAX_EDGE_PX = 360
-        private const val MAX_CACHED_THUMBS = 24
-        private const val MAX_CACHED_FULL = 4
+        private const val MAX_CACHED_THUMBS = 16
+        private const val MAX_CACHED_FULL = 2
         const val DEFAULT_ACCENT_ARGB = 0xFF4F9EFFL
         const val DEFAULT_SECONDARY_ARGB = 0xFF22D3EEL
     }

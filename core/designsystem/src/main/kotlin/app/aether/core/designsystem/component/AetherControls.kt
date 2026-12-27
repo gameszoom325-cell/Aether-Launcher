@@ -119,10 +119,10 @@ fun AetherSearchPill(
                 }
             }
             if (query.isNotEmpty() && onClear != null) {
-                Spacer(modifier = Modifier.width(AetherSpacing.Sm))
+                Spacer(modifier = Modifier.width(AetherSpacing.Xs))
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button, onClick = onClear),
                     contentAlignment = Alignment.Center,
@@ -171,7 +171,7 @@ fun AetherSwitch(
     val thumbColor by animateColorAsState(
         targetValue = when {
             !enabled -> AetherThemeTokens.colors.disabledContent
-            checked -> Color.White
+            checked -> MaterialTheme.colorScheme.onPrimary
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
         label = "switch_color",
@@ -179,26 +179,32 @@ fun AetherSwitch(
 
     Box(
         modifier = modifier
-            .size(width = 48.dp, height = 28.dp)
-            .clip(CircleShape)
-            .background(trackColor)
+            .heightIn(min = AetherSize.TouchTargetMin)
             .clickable(
                 enabled = enabled,
                 role = Role.Switch,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = { onCheckedChange(!checked) },
-            )
-            .padding(4.dp),
-        contentAlignment = Alignment.CenterStart,
+            ),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .graphicsLayer { translationX = thumbOffsetState.value.toPx() }
-                .size(20.dp)
+                .size(width = 48.dp, height = 28.dp)
                 .clip(CircleShape)
-                .background(thumbColor),
-        )
+                .background(trackColor)
+                .padding(4.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { translationX = thumbOffsetState.value.toPx() }
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(thumbColor),
+            )
+        }
     }
 }
 
@@ -339,7 +345,7 @@ fun AetherPrimaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (enabled) Color.White else AetherThemeTokens.colors.disabledContent,
+            color = if (enabled) MaterialTheme.colorScheme.onPrimary else AetherThemeTokens.colors.disabledContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -57,13 +57,14 @@ import java.util.Locale
 
 private val MONTH_FMT = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
 private val DAY_FMT = DateTimeFormatter.ofPattern("EEE d", Locale.getDefault())
+private val TIME_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
 private val TIMER_PRESETS = listOf(5, 15, 25)
 private val WEEKDAYS = listOf("S", "M", "T", "W", "T", "F", "S")
 
 /**
- * Real, functional Aether Aurora Widgets Hub (replaces old placeholder):
- * - Live Device Pulse (RAM used/total, Battery %, refresh rate)
- * - Real interactive Focus Timer with animated cyan -> violet circular progress arc
+ * Real, functional Aether Widgets Hub:
+ * - Live Device Pulse (RAM used/total, Battery %)
+ * - Real interactive Focus Timer with solid cobalt circular progress arc
  * - Interactive current-month mini Calendar with today highlighted
  * - Quick launcher actions
  */
@@ -110,6 +111,16 @@ fun WidgetsScreen(
     val ss = secondsLeft % 60
 
     val today = remember { LocalDate.now() }
+    val isResumed = app.aether.core.designsystem.effects.rememberIsLifecycleResumed()
+    val previewClockText = remember { mutableStateOf(java.time.LocalTime.now().format(TIME_FMT)) }
+    LaunchedEffect(isResumed) {
+        while (isResumed) {
+            val now = java.time.LocalTime.now()
+            previewClockText.value = now.format(TIME_FMT)
+            val msToNextMinute = ((60 - now.second) * 1_000L).coerceIn(1_000L, 60_000L)
+            delay(msToNextMinute)
+        }
+    }
     val yearMonth = remember(today) { YearMonth.from(today) }
     val monthHeader = remember(yearMonth) { yearMonth.format(MONTH_FMT) }
     val todayHeader = remember(today) { today.format(DAY_FMT).uppercase() }
@@ -193,7 +204,7 @@ fun WidgetsScreen(
                         ) {
                             Column {
                                 Text(
-                                    text = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")),
+                                    text = previewClockText.value,
                                     style = AetherThemeTokens.extraTypography.clockDisplayHero.copy(fontSize = 30.sp, lineHeight = 32.sp),
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )

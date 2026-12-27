@@ -44,15 +44,28 @@ enum class ThemePolarity { DARK, LIGHT, SYSTEM }
 enum class SurfaceTheme { OBSIDIAN_NEUTRAL, SWISS_PAPER }
 
 enum class AccentPalette(val displayName: String, val hexLabel: String) {
-    AURORA_BLUE("Cobalt", "#2563EB"),
-    CYBER_CYAN("Sky", "#0EA5E9"),
-    ELECTRIC_VIOLET("Graphite", "#71717A"),
-    SOFT_LAVENDER("Emerald", "#10B981"),
+    AURORA_BLUE("Monochrome", "#FFFFFF / #0A0A0A"),
+    CYBER_CYAN("Ash", "#D4D4D4 / #3F3F46"),
+    ELECTRIC_VIOLET("Graphite", "#A3A3A3 / #525252"),
+    SOFT_LAVENDER("Slate", "#737373 / #71717A"),
 }
 
-enum class IconMaskShape { SQUIRCLE, CIRCLE, SHARP }
+enum class IconMaskShape(val label: String) {
+    SQUIRCLE("Squircle"),
+    ROUNDED_SQUARE("Rounded"),
+    CIRCLE("Circle"),
+    SHARP("Sharp"),
+}
 
-enum class IconPackMode { AETHER_MONOCHROME, SYSTEM_ADAPTIVE }
+enum class IconPackMode(val label: String, val subtitle: String) {
+    ANDROID_DEFAULT("Default", "Original Android icons"),
+    AETHER_MONOCHROME("Monochrome", "High-contrast neutral glyphs"),
+    OUTLINE("Outline", "Hairline bordered frames"),
+    FILLED("Filled", "Solid plaque, knocked-out glyph"),
+    MINIMAL_GEOMETRIC("Geometric", "Architectural monogram tiles"),
+    LINE_ART("Line-Art", "Edge-detected stroke contours"),
+    SYSTEM_ADAPTIVE("Adaptive", "Full-bleed shaped layers"),
+}
 
 enum class GestureTrigger {
     SWIPE_UP,
@@ -309,6 +322,61 @@ object FontCatalog {
             approxSizeKb = 85,
             isVariable = false,
         ),
+        DownloadableFontSpec(
+            id = "dl_montserrat",
+            displayName = "Montserrat",
+            styleHint = "Classic geometric urban sans",
+            category = FontCategory.GEOMETRIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf",
+            approxSizeKb = 340,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_poppins",
+            displayName = "Poppins",
+            styleHint = "Balanced pure geometric sans",
+            category = FontCategory.GEOMETRIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/poppins/Poppins-Regular.ttf",
+            approxSizeKb = 155,
+            isVariable = false,
+        ),
+        DownloadableFontSpec(
+            id = "dl_ibm_plex_sans",
+            displayName = "IBM Plex Sans",
+            styleHint = "Crisp technical neo-grotesque",
+            category = FontCategory.FUTURISTIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf",
+            approxSizeKb = 410,
+            isVariable = true,
+        ),
+        DownloadableFontSpec(
+            id = "dl_ibm_plex_mono",
+            displayName = "IBM Plex Mono",
+            styleHint = "Engineered technical monospace",
+            category = FontCategory.FUTURISTIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf",
+            approxSizeKb = 120,
+            isVariable = false,
+        ),
+        DownloadableFontSpec(
+            id = "dl_space_mono",
+            displayName = "Space Mono",
+            styleHint = "Retro-futuristic fixed-width mono",
+            category = FontCategory.FUTURISTIC,
+            source = "Google Fonts",
+            license = "SIL OFL 1.1",
+            downloadUrl = "https://github.com/google/fonts/raw/main/ofl/spacemono/SpaceMono-Regular.ttf",
+            approxSizeKb = 90,
+            isVariable = false,
+        ),
     )
 }
 
@@ -324,6 +392,7 @@ enum class AppFontFamily(
     PLUS_JAKARTA_SANS("Plus Jakarta Sans", "Clean modern neo-grotesk", "Google Fonts", FontCategory.MODERN, isVariable = true),
     SATOSHI("Satoshi", "Crisp editorial Swiss sans", "Fontshare", FontCategory.MINIMAL, license = "ITF FFL", isVariable = false),
     SYSTEM("System Sans", "Native device typography", "System", FontCategory.SANS, license = "System", isVariable = false),
+    ROBOTO("Roboto", "Android native modern sans", "System", FontCategory.MODERN, license = "Apache 2.0", isVariable = false),
     SPACE_GROTESK("Space Grotesk", "Sharp technical geometric", "Google Fonts", FontCategory.GEOMETRIC, isVariable = true),
     OUTFIT("Outfit", "Balanced rounded geometric", "Google Fonts", FontCategory.ROUNDED, isVariable = true),
     SORA("Sora", "Wide futuristic clarity", "Google Fonts", FontCategory.FUTURISTIC, isVariable = true),
@@ -416,12 +485,15 @@ data class LauncherPreferences(
     val themePolarity: ThemePolarity = ThemePolarity.DARK,
     val surfaceTheme: SurfaceTheme = SurfaceTheme.OBSIDIAN_NEUTRAL,
     val accentPalette: AccentPalette = AccentPalette.AURORA_BLUE,
-    val iconPackMode: IconPackMode = IconPackMode.SYSTEM_ADAPTIVE,
+    val iconPackMode: IconPackMode = IconPackMode.AETHER_MONOCHROME,
     val iconMaskShape: IconMaskShape = IconMaskShape.SQUIRCLE,
     val iconLabelScale: Float = 1.0f,
     val iconPackPackage: String? = null,
     val iconOverrides: Map<String, String> = emptyMap(),
     val fontFamily: AppFontFamily = AppFontFamily.PLUS_JAKARTA_SANS,
+    val clockFontFamily: AppFontFamily? = null,
+    val headingFontFamily: AppFontFamily? = null,
+    val uiFontFamily: AppFontFamily? = null,
     val fontApplyScope: FontApplyScope = FontApplyScope.ALL,
     val fontWeight: AppFontWeight = AppFontWeight.REGULAR,
     val activeManagedFontId: String? = null,
